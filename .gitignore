@@ -1,0 +1,17 @@
+node_modules
+.next
+.env
+.env.local
+.env*.local
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.playwright-mcp
+data/import/raw
+public/uploads
+!.env.example
+.next*/
+
+.DS_Store
+*.dump
+*.pem

@@ -1,0 +1,95 @@
+// Offers: types, defaults and labels shared by the server, the store and the admin (no server-only imports here).
+import { brl } from '@/lib/money';
+
+export type PromoKind = 'bundle_price' | 'percent' | 'pay_less';
+export type GoalReward = 'percent' | 'fixed' | 'free_shipping';
+/** `at`: cents or pieces, depending on the bar's basis. `value`: percent or cents. */
+export type Goal = { at: number; reward: GoalReward; value: number };
+export type Bump = { id: string; enabled: boolean; productId: number; /** special price at the checkout */ priceCents: number; title: string; text: string };
+
+/** 1-click offer of the thank-you page: the customer taps the button and the Pix is created */
+export type UpsellItem = { id: string; enabled: boolean; productId: number; priceCents: number };
+export type UpsellSettings = { enabled: boolean; /** counted from the moment she first sees it */ minutes: number; title: string; text: string; buttonLabel: string; declineLabel?: string; items: UpsellItem[] };
+
+export type OfferSettings = {
+  /** false: only the biggest discount of the cart counts (offers x bar x coupon) */
+  stack: boolean;
+  couponInCart: boolean;
+  confetti: boolean;
+  bar: { enabled: boolean; basis: 'amount' | 'pieces'; goals: Goal[] };
+  recs: { enabled: boolean; title: string; mode: 'auto' | 'manual'; productIds: number[] };
+  bumps: Bump[];
+  upsell: UpsellSettings;
+  thanks: { enabled: boolean; percent: number; hours: number; title: string; text: string; mode: 'auto' | 'manual'; productIds: number[] };
+};
+
+export const OFFERS_DEFAULTS: OfferSettings = {
+  stack: false,
+  couponInCart: true,
+  confetti: true,
+  bar: { enabled: false, basis: 'pieces', goals: [] },
+  recs: { enabled: true, title: 'Aproveite e leve também', mode: 'auto', productIds: [] },
+  bumps: [],
+  upsell: { enabled: false, minutes: 15, title: 'Espera! Oferta só para você', text: 'Leve mais uma peça por um preço especial. Ela vai junto com o seu pedido, sem pagar outro frete.', buttonLabel: 'EU QUERO', declineLabel: 'NÃO QUERO', items: [] },
+  thanks: { enabled: false, percent: 10, hours: 48, title: 'Um presente para você', text: 'Use este cupom na sua próxima compra. Ele é só seu e vale por pouco tempo.', mode: 'auto', productIds: [] },
+};
+
+export type AssistantItem = { q: string; a: string; /** extra words customers use, separated by comma */ keywords: string; linkLabel: string; linkUrl: string; featured: boolean };
+export type AssistantSettings = { enabled: boolean; name: string; greeting: string; whatsapp: boolean; items: AssistantItem[] };
+export const ASSISTANT_DEFAULTS: AssistantSettings = {
+  enabled: false, name: 'Ajuda', greeting: 'Oi! Qual é a sua dúvida? Escolha uma pergunta ou escreva aqui embaixo.', whatsapp: true, items: [],
+};
+
+/* ---------- what the server answers about the cart ---------- */
+
+export type BarState = {
+  basis: 'amount' | 'pieces';
+  current: number;
+  goals: { at: number; label: string; reached: boolean; icon: 'percent' | 'truck' }[];
+  /** 0-100, up to the last goal */
+  progress: number;
+  message: string;
+  done: boolean;
+};
+export type PromoState = { id: number; name: string; qty: number; have: number; times: number; need: number; discountCents: number; href: string };
+export type CartOffers = {
+  bar: BarState | null;
+  promos: PromoState[];
+  discounts: { kind: 'promo' | 'goal' | 'coupon'; id?: number; label: string; cents: number }[];
+  note: string | null;
+  /** prizes of the bar reached and really applied: only these throw confetti */
+  earned: number;
+  confetti: boolean;
+};
+
+/** Product as shown in suggestions, checkout offer and thank-you page. Only variants in stock. */
+export type OfferProduct = {
+  id: number; handle: string; title: string; imageUrl: string | null; priceCents: number; compareAtCents: number | null;
+  variants: { id: number; label: string; priceCents: number; compareAtCents: number | null; maxStock: number; imageUrl: string | null }[];
+};
+export type BumpView = { id: string; title: string; text: string; priceCents: number; product: OfferProduct };
+
+/** An order made with 1 click, with everything needed to pay it right there. */
+export type UpsellOrder = {
+  itemId: string; token: string; number: number; title: string; variantId: number | null; variantTitle: string | null; imageUrl: string | null; totalCents: number;
+  paid: boolean; pixQrCode: string | null; pixQrCodeBase64: string | null; pixExpiresAt: string | null; simulated: boolean;
+};
+export type UpsellView = {
+  title: string; text: string; buttonLabel: string; declineLabel: string; endsAt: string | null; /** she said no: straight to the thank-you page */ closed: boolean;
+  items: { id: string; priceCents: number; product: OfferProduct; /** options she just bought ("m", "preto"): the same ones come already picked */ prefer: string[] }[];
+  orders: UpsellOrder[];
+};
+
+/* ---------- labels ---------- */
+
+export const goalLabel = (g: Pick<Goal, 'reward' | 'value'>) =>
+  g.reward === 'free_shipping' ? 'Frete grátis' : g.reward === 'percent' ? `${g.value}% OFF` : `${brl(g.value)} OFF`;
+
+export function promoSuggestedName(p: { kind: PromoKind; qty: number; value: number }): string {
+  if (p.kind === 'bundle_price') return `Leve ${p.qty} por ${brl(p.value)}`;
+  if (p.kind === 'percent') return `Leve ${p.qty} e ganhe ${p.value}% OFF`;
+  return `Leve ${p.qty}, pague ${p.value}`;
+}
+export const pieces = (n: number) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
+
+export const brasiliaDate = (d: Date | string) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' às ');
