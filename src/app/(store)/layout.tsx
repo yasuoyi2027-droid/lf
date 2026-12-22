@@ -17,6 +17,7 @@ import { QuickView } from '@/components/store/QuickView';
 import { WhatsAppButton } from '@/components/store/WhatsAppButton';
 import { CookieConsent } from '@/components/store/CookieConsent';
 import { Analytics } from '@/components/store/Analytics';
+import { Presence } from '@/components/store/Presence';
 import { EditorBridge } from '@/components/store/EditorBridge';
 import { ChatWidget } from '@/components/store/ChatWidget';
 import { Assistant } from '@/components/store/Assistant';
@@ -91,6 +92,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         <QuickView />
         <CookieConsent tracking={s.tracking} utmify={utmify} privacyHref={privacyPage ? `/${PRIVACY_PAGE_HANDLE}/` : null} />
         <Suspense fallback={null}><Analytics /></Suspense>
+        {!preview && <Presence />}
         {preview && <EditorBridge />}
         {/* UTMify (carries utm_* / src / sck into every link) is loaded by CookieConsent, only after "Aceitar". */}
       </div>

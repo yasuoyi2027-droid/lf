@@ -3,7 +3,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, CircleAlert, ExternalLink, PackageCheck, ShoppingBag, Trophy } from 'lucide-react';
 import { requireAdmin } from '@/lib/auth';
-import { getDashboard, liveVisitors, resolvePeriod, type Bucket } from '@/lib/admin/queries/dashboard';
+import { onlineNow } from '@/lib/presence';
+import { getDashboard, resolvePeriod, type Bucket } from '@/lib/admin/queries/dashboard';
 import { brl } from '@/lib/money';
 import { fmtInt, fmtPct, fmtRelative } from '@/lib/admin/format';
 import { fulfillmentOf, paymentOf } from '@/lib/admin/order-status';
@@ -29,7 +30,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const per = resolvePeriod(sp.p, sp.de, sp.ate, sp.cmp);
   const [{ cur, before, series, cmpSeries, utm, top, recent, low }, live, launch] = await Promise.all([
-    getDashboard(per), liveVisitors(), user.role === 'owner' ? getLaunchSteps(user.id) : null,
+    getDashboard(per), onlineNow(), user.role === 'owner' ? getLaunchSteps(user.id) : null,
   ]);
   const showLaunch = !!launch && !launch.hidden;
   const first = user.name.split(' ')[0];

@@ -211,17 +211,3 @@ export async function getDashboard(per: Period) {
   return { cur, before, series: curSeries, cmpSeries, utm, top, recent, low };
 }
 
-/** Sessions with any event in the last 5 minutes (for "pessoas na loja agora"). */
-export async function liveVisitors() {
-  const [[row], pages] = await Promise.all([
-    db.execute<{ n: number; carts: number; checkout: number }>(sql`
-      select count(distinct session_id)::int as n,
-        count(distinct session_id) filter (where type = 'add_to_cart')::int as carts,
-        count(distinct session_id) filter (where type = 'begin_checkout')::int as checkout
-      from analytics_events where created_at > now() - interval '5 minutes'`),
-    db.execute<{ path: string; n: number }>(sql`
-      select path, count(distinct session_id)::int as n from analytics_events
-      where created_at > now() - interval '5 minutes' and type = 'page_view' and path is not null group by path order by n desc limit 3`),
-  ]);
-  return { now: Number(row?.n ?? 0), carts: Number(row?.carts ?? 0), checkout: Number(row?.checkout ?? 0), pages: [...pages].map(p => ({ path: p.path, n: Number(p.n) })) };
-}

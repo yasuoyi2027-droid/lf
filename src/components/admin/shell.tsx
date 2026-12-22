@@ -16,6 +16,7 @@ import { logoutAction } from '@/lib/admin/actions/auth';
 import { notificationsAction, type NotificationItem } from '@/lib/admin/actions/notifications';
 import { fmtRelative } from '@/lib/admin/format';
 import { useChatPulse } from './chat/pulse';
+import { OnlinePill } from './online';
 
 type NavItem = { href: string; label: string; icon: LucideIcon; badge?: number; owner?: boolean; alwaysOpen?: boolean; children?: { href: string; label: string; owner?: boolean; badge?: number }[] };
 
@@ -144,6 +145,7 @@ export function AdminShell({ user, storeName, counts, chatOn, children }: ShellP
             <span className="flex gap-1"><kbd className="rounded border border-white/15 px-1.5 font-sans text-[11px] text-white/60">{isMac ? '⌘' : 'Ctrl'}</kbd><kbd className="rounded border border-white/15 px-1.5 font-sans text-[11px] text-white/60">K</kbd></span>
           </button>}
         </div>
+        {!support && <OnlinePill />}
         {!support && <button onClick={() => setPalette(true)} className="grid h-9 w-9 place-items-center rounded-lg text-white/80 hover:bg-white/10 md:hidden" aria-label="Buscar">
           <Search className="h-5 w-5" />
         </button>}

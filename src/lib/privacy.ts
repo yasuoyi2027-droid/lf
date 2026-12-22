@@ -70,6 +70,7 @@ export async function runRetention() {
   const del = async (s: ReturnType<typeof sql>) => (await db.execute(s)).length;
   return {
     rateLimits: await del(sql`delete from rate_limits where window_start < now() - interval '2 days' returning key`),
+    presence: await del(sql`delete from presence where seen_at < now() - interval '1 hour' returning session_id`),
     // visit analytics (anonymous session ids, paths, UTM): 13 months, enough for year-over-year reports
     analyticsEvents: await del(sql`delete from analytics_events where created_at < now() - interval '13 months' returning id`),
     // raw gateway notifications (may contain payer e-mail/name): 90 days, after that the order itself is the record

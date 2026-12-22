@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Globe, MousePointerClick, Search as SearchIcon, ShoppingCart, CreditCard } from 'lucide-react';
 import { brl } from '@/lib/money';
 import { fmtInt, fmtPct } from '@/lib/admin/format';
-import { liveVisitorsAction } from '@/lib/admin/actions/dashboard';
+import type { Online } from '@/lib/presence-types';
+import { LiveDot, useOnline } from '../online';
 import { cx } from '../ui/basic';
 import { Segmented } from '../ui/select';
 import { DateRangePicker, type CompareMode } from '../ui/date-picker';
@@ -290,31 +291,26 @@ export function SourcesTable({ rows }: { rows: UtmRow[] }) {
 
 /* ---------------- live visitors ---------------- */
 
-type Live = { now: number; carts: number; checkout: number; pages: { path: string; n: number }[] };
-export function LiveVisitors({ initial }: { initial: Live }) {
-  const [live, setLive] = useState(initial);
-  useEffect(() => {
-    const tick = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try { const r = await liveVisitorsAction(); if (r?.ok && r.data) setLive(r.data); } catch { /* keep last */ }
-    };
-    const t = setInterval(tick, 15_000);
-    return () => clearInterval(t);
-  }, []);
+export function LiveVisitors({ initial }: { initial: Online }) {
+  const live = useOnline() ?? initial;
+  const box = (prep: string, label: string, n: number) => (
+    <div className="min-w-0 flex-1">
+      <motion.p key={n} initial={{ opacity: 0.4, y: -2 }} animate={{ opacity: 1, y: 0 }} className="text-xl font-semibold tabular-nums tracking-tight text-gray-900 sm:text-[22px]">{fmtInt(n)}</motion.p>
+      <p className="whitespace-nowrap text-xs text-gray-500"><span className="hidden sm:inline">{prep} </span>{label}</p>
+    </div>
+  );
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5">
-        <span className="relative flex h-2.5 w-2.5"><span className={cx('absolute inline-flex h-full w-full rounded-full opacity-60', live.now > 0 && 'animate-ping bg-emerald-400')} /><span className={cx('relative inline-flex h-2.5 w-2.5 rounded-full', live.now > 0 ? 'bg-emerald-500' : 'bg-gray-300')} /></span>
-        <p className="text-[13px] font-medium text-gray-600">Na loja agora</p>
-        <InfoTip text="Pessoas que mexeram na loja nos últimos 5 minutos. Atualiza sozinho a cada 15 segundos." />
+        <LiveDot on={live.store + live.checkout + live.order > 0} />
+        <p className="text-[13px] font-medium text-gray-600">Online agora</p>
+        <InfoTip text="Pessoas com a página aberta na tela neste momento. Quem fecha a loja some da conta em cerca de 1 minuto. Atualiza sozinho." />
       </div>
-      <motion.p key={live.now} initial={{ opacity: 0.4, y: -2 }} animate={{ opacity: 1, y: 0 }} className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight text-gray-900">
-        {fmtInt(live.now)} <span className="text-sm font-normal text-gray-500">{live.now === 1 ? 'pessoa' : 'pessoas'}</span>
-      </motion.p>
-      <p className="mt-1 text-xs text-gray-500">{live.carts} com carrinho · {live.checkout} pagando</p>
+      <div className="mt-1.5 flex gap-3">{box('na', 'loja', live.store)}<span className="w-px self-stretch bg-gray-100" />{box('no', 'checkout', live.checkout)}</div>
+      {live.order > 0 && <p className="mt-1.5 text-[11px] text-gray-500">+ {fmtInt(live.order)} na tela do Pix ou do pedido</p>}
       {live.pages.length > 0 && (
         <ul className="mt-auto space-y-0.5 pt-2 text-[11px] text-gray-500">
-          {live.pages.slice(0, 2).map(p => <li key={p.path} className="flex justify-between gap-2"><span className="truncate">{p.path === '/' ? 'Página inicial' : p.path.replace(/^\/produtos\//, '').replace(/[-/]+/g, ' ').trim()}</span><span className="tabular-nums">{p.n}</span></li>)}
+          {live.pages.map(p => <li key={p.path} className="flex justify-between gap-2"><span className="truncate">{p.path === '/' ? 'Página inicial' : p.path.replace(/^\/produtos\//, '').replace(/[-/]+/g, ' ').trim()}</span><span className="tabular-nums">{p.n}</span></li>)}
         </ul>
       )}
     </div>

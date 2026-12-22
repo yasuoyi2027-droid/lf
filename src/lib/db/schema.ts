@@ -492,6 +492,14 @@ export const analyticsEvents = pgTable('analytics_events', {
   createdAt: createdAt(),
 }, t => [index('analytics_type_created_idx').on(t.type, t.createdAt), index('analytics_session_idx').on(t.sessionId)]);
 
+// Who is on the site right now (one row per browser, refreshed every 30 s while the page is on screen). No personal data.
+export const presence = pgTable('presence', {
+  sessionId: varchar('session_id', { length: 64 }).primaryKey(),
+  area: varchar('area', { length: 10 }).notNull(), // store | checkout | order (Pix / order page)
+  path: text('path'),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('presence_seen_idx').on(t.seenAt)]);
+
 /* ---------------- integrations ---------------- */
 
 // Idempotency log for incoming webhooks (Mercado Pago, Melhor Envio).

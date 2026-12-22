@@ -6,6 +6,7 @@ import { ShieldCheck } from 'lucide-react';
 import { fontHref, fontStack } from '@/lib/theme/fonts';
 import { getStoreTheme } from '@/lib/theme/store';
 import { EditorBridge } from '@/components/store/EditorBridge';
+import { Presence } from '@/components/store/Presence';
 import { getSettings } from '@/lib/settings';
 
 // Checkout + order status: minimal chrome (no store menu) so nothing distracts from paying.
@@ -55,7 +56,7 @@ export default async function CheckoutLayout({ children }: { children: React.Rea
         </div>
         {g.footer.legalText || store.legalFooter ? <p className="px-4 pb-6 text-center text-[11px] text-muted">{g.footer.legalText || store.legalFooter}</p> : null}
       </footer>
-      {preview && <EditorBridge />}
+      {preview ? <EditorBridge /> : <Presence />}
     </div>
   );
 }
