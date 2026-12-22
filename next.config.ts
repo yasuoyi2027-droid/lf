@@ -12,7 +12,13 @@ function blobHost(): string {
   return id ? `${id.toLowerCase()}.public.blob.vercel-storage.com` : '*.public.blob.vercel-storage.com';
 }
 
+// The store's own address (e-mails, Pix notices, Google). On Vercel it is found alone: the main domain, or *.vercel.app
+// while there is none. After adding a domain, redeploy. NEXT_PUBLIC_SITE_URL wins when it is set.
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || (vercelHost ? `https://${vercelHost}` : '');
+
 const nextConfig: NextConfig = {
+  ...(siteUrl ? { env: { NEXT_PUBLIC_SITE_URL: siteUrl } } : {}),
   poweredByHeader: false,
   // lets several dev servers/builds run side by side (NEXT_DIST_DIR=.next-admin pnpm dev -p 3002)
   distDir: process.env.NEXT_DIST_DIR || '.next',
