@@ -31,7 +31,7 @@ export async function saveContactAction(input: { email: string; whatsapp: string
   }, { ...owner, message: 'Contato salvo!' });
 }
 
-export async function savePaymentsAction(input: { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: string[]; brands: string[] }) {
+export async function savePaymentsAction(input: { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: string[]; brands: string[]; cardUnavailable: boolean }) {
   return adminAction(async me => {
     const d = z.object({
       maxInstallments: z.number().int().min(1, 'Mínimo 1 parcela.').max(12, 'Máximo 12 parcelas.'),
@@ -39,7 +39,8 @@ export async function savePaymentsAction(input: { maxInstallments: number; minIn
       pixDiscountPercent: z.number().min(0).max(30, 'Desconto no Pix de no máximo 30%.'),
       methods: z.array(z.enum(['pix', 'credit_card', 'boleto'])).min(1, 'Deixe pelo menos uma forma de pagamento ativa.'),
       brands: z.array(z.enum(['visa', 'mastercard', 'amex', 'elo', 'hipercard', 'diners', 'discover', 'aura', 'pix'])).max(12),
-    }).parse(input);
+      cardUnavailable: z.boolean(),
+    }).refine(d => !d.cardUnavailable || d.methods.some(m => m !== 'credit_card'), 'Com o cartão indisponível, deixe o Pix ou o boleto ligado.').parse(input);
     await saveSetting('payments', { ...d, methods: [...new Set(d.methods)], brands: [...new Set(d.brands)] });
     await logSecurity('payments', { userId: me.id, who: me.name, detail: 'Formas de pagamento e parcelas' });
   }, { ...owner, message: 'Pagamentos salvos!' });

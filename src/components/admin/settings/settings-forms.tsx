@@ -107,7 +107,7 @@ const METHODS = [
   { v: 'boleto', l: 'Boleto', h: 'Pode levar até 3 dias úteis para compensar.' },
 ] as const;
 const BRANDS = ['visa', 'mastercard', 'amex', 'elo', 'hipercard', 'diners', 'discover', 'aura', 'pix'];
-type Payments = { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: ('pix' | 'credit_card' | 'boleto')[]; brands: string[] };
+type Payments = { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: ('pix' | 'credit_card' | 'boleto')[]; brands: string[]; cardUnavailable: boolean };
 export function PaymentsForm({ initial }: { initial: Payments }) {
   const f = useForm(initial);
   const toggle = <T,>(list: T[], x: T, on: boolean) => (on ? [...list.filter(i => i !== x), x] : list.filter(i => i !== x));
@@ -125,6 +125,12 @@ export function PaymentsForm({ initial }: { initial: Payments }) {
               <Switch checked={f.v.methods.includes(m.v)} onChange={on => f.set({ methods: toggle(f.v.methods, m.v, on) })} />
             </label>
           ))}
+          {f.v.methods.includes('credit_card') && (
+            <label className="flex cursor-pointer items-center justify-between gap-3 bg-gray-50 px-3.5 py-3">
+              <span><span className="block text-sm font-medium text-gray-900">Cartão indisponível no momento</span><span className="block text-xs text-gray-500">A loja continua mostrando as parcelas, mas na hora de pagar o cartão aparece apagado. Desligue quando o cartão estiver funcionando.</span></span>
+              <Switch checked={f.v.cardUnavailable} onChange={on => f.set({ cardUnavailable: on })} />
+            </label>
+          )}
         </div>
       </Card>
       <Card>

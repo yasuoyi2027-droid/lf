@@ -9,7 +9,7 @@ import CardPayment, { type CardHandle } from './CardPayment';
 import { cx, SelectField } from './ui';
 
 /** methods = store settings ∩ what the routed gateways can take; card = how the card gateway tokenizes in the browser. */
-export type PaymentConfig = { methods: PaymentMethod[]; pixDiscountPercent: number; card: CardTokenization | null };
+export type PaymentConfig = { methods: PaymentMethod[]; pixDiscountPercent: number; card: CardTokenization | null; /** shown, but cannot be chosen */ cardUnavailable?: boolean };
 
 const META: Record<PaymentMethod, { title: string; icon: React.ReactNode; note: string }> = {
   pix: { title: 'Pix', icon: <QrCode className="size-5" />, note: 'Aprovação na hora. O código vale 30 minutos.' },
@@ -78,6 +78,16 @@ export default function PaymentSelector(props: {
           </div>
         );
       })}
+      {config.cardUnavailable ? (
+        <div role="radio" aria-checked={false} aria-disabled className="flex cursor-not-allowed items-center gap-3 rounded-2xl border-2 border-dashed border-black/10 bg-black/[.03] px-4 py-4">
+          <span className="size-5 shrink-0 rounded-full border-2 border-black/15" />
+          <span className="text-muted">{META.credit_card.icon}</span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-semibold text-muted">{META.credit_card.title}</span>
+            <span className="block text-xs text-muted">Indisponível no momento. Pague com Pix.</span>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

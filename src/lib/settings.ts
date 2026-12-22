@@ -18,7 +18,8 @@ export type StoreSettings = {
   'menu.footer': { title: string; items: MenuItem[] };
   'home.services': { icon: string; title: string; description: string }[];
   'texts': { productsDescription: string; newsletterTitle: string; newsletterText: string };
-  'payments': { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: ('pix' | 'credit_card' | 'boleto')[]; brands: string[] };
+  'payments': { maxInstallments: number; minInstallmentCents: number; pixDiscountPercent: number; methods: ('pix' | 'credit_card' | 'boleto')[]; brands: string[];
+    /** the store talks about card and installments, but the checkout shows the card as "Indisponível no momento" */ cardUnavailable: boolean };
   'shipping': { originCep: string; freeShippingMinCents: number | null; handlingDays: number; manualRates: { name: string; priceCents: number; days: number }[] };
   /** hideFromGoogle: noindex on every page. On by default: this store sells the same products as the original one */
   'seo': { hideFromGoogle: boolean };
@@ -41,7 +42,7 @@ export const SETTINGS_DEFAULTS: StoreSettings = {
   'menu.footer': { title: 'Departamentos', items: [] },
   'home.services': [],
   texts: { productsDescription: '', newsletterTitle: 'Receba todas as promoções', newsletterText: 'Quer receber nossas ofertas? Cadastre-se e comece a recebê-las!' },
-  payments: { maxInstallments: 6, minInstallmentCents: 4000, pixDiscountPercent: 0, methods: ['pix', 'credit_card', 'boleto'], brands: ['visa', 'mastercard', 'amex', 'elo', 'hipercard', 'diners', 'pix'] },
+  payments: { maxInstallments: 6, minInstallmentCents: 4000, pixDiscountPercent: 0, methods: ['pix', 'credit_card', 'boleto'], brands: ['visa', 'mastercard', 'amex', 'elo', 'hipercard', 'diners', 'pix'], cardUnavailable: false },
   shipping: { originCep: '', freeShippingMinCents: null, handlingDays: 1, manualRates: [] },
   seo: { hideFromGoogle: true },
   offers: OFFERS_DEFAULTS,
@@ -52,6 +53,9 @@ export const SETTINGS_DEFAULTS: StoreSettings = {
 };
 
 type Key = keyof StoreSettings;
+
+/** What the customer can really choose to pay with (the server refuses the rest). */
+export const payableMethods = (p: StoreSettings['payments']) => p.methods.filter(m => !(m === 'credit_card' && p.cardUnavailable));
 
 /** Reads all settings once per request (React cache), merged over the defaults. */
 export const getSettings = cache(async (): Promise<StoreSettings> => {

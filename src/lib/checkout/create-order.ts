@@ -3,7 +3,7 @@ import { after } from 'next/server';
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db, schema } from '@/lib/db';
-import { getSettings } from '@/lib/settings';
+import { getSettings, payableMethods } from '@/lib/settings';
 import { encrypt, decrypt, keyedHash, randomToken } from '@/lib/crypto';
 import { brl, installments } from '@/lib/money';
 import { readAttribution } from '@/lib/analytics';
@@ -117,7 +117,7 @@ export async function createOrder(input: CreateOrderInput, ctx: { ip?: string | 
     if (prev) return prev;
   }
   const settings = await getSettings();
-  if (!settings.payments.methods.includes(input.payment.method)) return { ok: false, code: 'payment_method', error: 'Forma de pagamento indisponível' };
+  if (!payableMethods(settings.payments).includes(input.payment.method)) return { ok: false, code: 'payment_method', error: 'Forma de pagamento indisponível' };
   const gw = await gatewayFor(input.payment);
   if ('error' in gw) return { ok: false, code: gw.code, error: gw.error };
   const providerName = gw.gateway.id;
@@ -245,7 +245,7 @@ export async function retryPayment(token: string, payment: PaymentInput, ctx: { 
   if (o.status !== 'pending' || o.paidAt) return { ok: false, error: 'Este pedido não está aguardando pagamento' };
   if (o.paymentStatus === 'in_process') return { ok: false, error: 'Seu pagamento está em análise. Aguarde o resultado por e-mail.' };
   const settings = await getSettings();
-  if (!settings.payments.methods.includes(payment.method)) return { ok: false, error: 'Forma de pagamento indisponível' };
+  if (!payableMethods(settings.payments).includes(payment.method)) return { ok: false, error: 'Forma de pagamento indisponível' };
   const gw = await gatewayFor(payment);
   if ('error' in gw) return { ok: false, error: gw.error };
 

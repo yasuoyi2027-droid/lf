@@ -20,7 +20,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   if (sp.aba && OLD_TABS[sp.aba]) redirect(OLD_TABS[sp.aba]);
   const [s, views] = await Promise.all([getSettings(), getIntegrationViews()]);
   const connected = views.filter(v => v.status === 'connected').length;
-  const methods = s.payments.methods.map(m => (m === 'pix' ? 'Pix' : m === 'boleto' ? 'Boleto' : 'Cartão')).join(', ');
+  const methods = s.payments.methods.map(m => (m === 'pix' ? 'Pix' : m === 'boleto' ? 'Boleto' : s.payments.cardUnavailable ? 'Cartão (indisponível)' : 'Cartão')).join(', ');
 
   const groups: { title: string; items: Item[] }[] = [
     {

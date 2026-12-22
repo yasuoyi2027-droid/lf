@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { and, asc, eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
-import { getSettings } from '@/lib/settings';
+import { getSettings, payableMethods } from '@/lib/settings';
 import { decrypt, maskCpf } from '@/lib/crypto';
 import { installments } from '@/lib/money';
 import { paymentMessage, paymentSetup, simulatedAllowed } from '@/lib/payments';
@@ -46,7 +46,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const baseTotal = goods + o.shippingCents;
   const pixTotal = baseTotal - Math.floor((goods * (d.pixDiscountPercent ?? 0)) / 100);
   const setup = await paymentSetup();
-  const retryMethods = settings.payments.methods.filter(m => setup.methods.includes(m));
+  const retryMethods = payableMethods(settings.payments).filter(m => setup.methods.includes(m));
 
   const view: OrderView = {
     token: o.publicToken, number: o.number, status: o.status, paymentStatus: o.paymentStatus, paymentMethod: o.paymentMethod,
@@ -63,7 +63,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
     items: items.map(i => ({ id: i.id, title: i.title, variantTitle: i.variantTitle, imageUrl: i.imageUrl, priceCents: i.priceCents, quantity: i.quantity, bump: !!i.offer })),
     simulated: o.paymentProvider === 'simulated' && simulatedAllowed(),
     retry: {
-      methods: retryMethods, pixDiscountPercent: d.pixDiscountPercent ?? 0,
+      methods: retryMethods, cardUnavailable: settings.payments.methods.includes('credit_card') && !retryMethods.includes('credit_card'), pixDiscountPercent: d.pixDiscountPercent ?? 0,
       card: retryMethods.includes('credit_card') ? setup.card : null, pixTotalCents: pixTotal, totalCents: baseTotal,
       maxInstallments: installments(baseTotal, Math.min(settings.payments.maxInstallments, setup.cardMaxInstallments), settings.payments.minInstallmentCents)?.n ?? 1,
     },
