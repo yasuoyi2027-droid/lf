@@ -93,6 +93,16 @@ export const INTEGRATIONS: IntegrationDef[] = [
       'Cadastre a URL de webhook abaixo (postback) para receber a confirmação dos pagamentos.',
     ],
   }),
+  fromShared('atomicfypag', {
+    category: 'pagamentos', tagline: 'Pix.',
+    brand: { bg: '#00a862', fg: '#ffffff', mark: 'AP' }, methods: ['pix'],
+    docsLabel: 'Ver documentação da AtomicfyPag',
+    steps: [
+      'Entre no painel da AtomicfyPag e abra o menu API.',
+      'Copie a Secret Key (começa com lgprod_sk_), cole abaixo e salve.',
+      'Pronto. A loja já manda o endereço de aviso junto com cada Pix: não precisa cadastrar webhook lá.',
+    ],
+  }),
   fromShared('ironpay', {
     category: 'pagamentos', tagline: 'Pix e boleto.',
     brand: { bg: '#18181b', fg: '#ffffff', mark: 'IP' }, methods: ['pix', 'boleto'],

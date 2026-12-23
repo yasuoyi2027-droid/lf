@@ -231,7 +231,7 @@ export type PaymentData = {
   pixQrCode?: string; pixQrCodeBase64?: string; pixExpiresAt?: string;
   boletoUrl?: string; boletoBarcode?: string; boletoExpiresAt?: string;
   statusDetail?: string;
-  /** the gateway's own number of the payment `ref`, when it is not the payment id (ParadisePag refunds) */
+  /** the gateway's own number of the payment `ref`, when it is not the payment id (ParadisePag and AtomicfyPag refunds) */
   providerTx?: { ref: string; id: string };
 };
 

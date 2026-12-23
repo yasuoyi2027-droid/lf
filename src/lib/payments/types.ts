@@ -1,7 +1,7 @@
 import type { Address, PaymentData } from '@/lib/db/schema';
 import type { PaymentMethod } from '@/lib/checkout/validation';
 
-export type GatewayId = 'mercadopago' | 'appmax' | 'paradisepag' | 'ironpay' | 'simulated';
+export type GatewayId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'simulated';
 /** Kept for older imports. */
 export type ProviderName = GatewayId;
 export type PaymentStatus = 'approved' | 'in_process' | 'pending' | 'rejected' | 'cancelled' | 'refunded';

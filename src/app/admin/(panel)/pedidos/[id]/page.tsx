@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const PROVIDER_LABEL: Record<string, string> = {
-  simulated: 'Simulado (teste)', mercadopago: 'Mercado Pago', appmax: 'Appmax', paradisepag: 'Paradise Pag', ironpay: 'IronPay',
+  simulated: 'Simulado (teste)', mercadopago: 'Mercado Pago', appmax: 'Appmax', paradisepag: 'Paradise Pag', atomicfypag: 'AtomicfyPag', ironpay: 'IronPay',
 };
 
 // Gateway codes ("accredited", "cc_rejected_…") mean nothing to the owner: show a short sentence, hide the obvious one.

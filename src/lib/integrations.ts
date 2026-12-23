@@ -8,10 +8,10 @@ import { decrypt, encrypt } from './crypto';
  * Stored in `settings` under key `integration.<id>` as { enabled, config: <AES-256-GCM encrypted JSON>, updatedAt }.
  * Env vars still work as a fallback (handy on Vercel), but the admin value wins when present.
  *
- * Ids in use: mercadopago, appmax, paradisepag, ironpay (payments), melhorenvio (shipping), resend (email),
+ * Ids in use: mercadopago, appmax, paradisepag, atomicfypag, ironpay (payments), melhorenvio (shipping), resend (email),
  * utmify (UTM/sales tracking), blob (uploads). Each owner defines its config fields.
  */
-export type IntegrationId = 'mercadopago' | 'appmax' | 'paradisepag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'blob' | (string & {});
+export type IntegrationId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'blob' | (string & {});
 type Stored = { enabled: boolean; config: string; updatedAt: string };
 
 const KEY = (id: string) => `integration.${id}`;

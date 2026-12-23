@@ -17,7 +17,7 @@ export async function testIntegration(id: IntegrationDef['id']): Promise<{ ok: b
   if (!c.configured) return { ok: false, message: `Preencha: ${def.fields.filter(f => f.required && !c.values[f.key]).map(f => f.label).join(', ')}.` };
   try {
     switch (id) {
-      case 'mercadopago': case 'appmax': case 'paradisepag': case 'ironpay': {
+      case 'mercadopago': case 'appmax': case 'paradisepag': case 'atomicfypag': case 'ironpay': {
         const r = await GATEWAYS[id].test();
         return GATEWAYS[id].experimental && r.ok ? { ...r, message: `${r.message} (integração experimental: faça uma venda de teste antes de divulgar)` } : r;
       }

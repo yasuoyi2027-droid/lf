@@ -4,7 +4,7 @@ import { GATEWAYS, isGatewayId, PaymentError } from '@/lib/payments';
 import { applyRemotePayment } from '@/lib/payments/apply';
 import { rateLimit, ipKey } from '@/lib/rate-limit';
 
-// Payment webhooks for every gateway: /api/webhooks/<mercadopago|appmax|paradisepag|ironpay>/ (trailing slash: the site
+// Payment webhooks for every gateway: /api/webhooks/<mercadopago|appmax|paradisepag|atomicfypag|ironpay>/ (trailing slash: the site
 // uses trailingSlash: true). Flow: verify signature -> parse -> idempotency (webhook_events) -> RE-FETCH the payment from
 // the gateway API with our credentials (the body is never trusted) -> apply to the order (amount checked).
 export const maxDuration = 30;

@@ -17,7 +17,7 @@ export type IntegrationField = {
 };
 
 export type IntegrationDef = {
-  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'nuvemshop';
+  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'nuvemshop';
   name: string;
   category: 'payment' | 'shipping' | 'email' | 'tracking' | 'stock';
   description: string;
@@ -64,6 +64,15 @@ export const INTEGRATIONS: IntegrationDef[] = [
     fields: [
       { key: 'apiKey', label: 'Secret Key', secret: true, required: true, env: 'PARADISEPAG_API_KEY', aliases: ['secretKey'], placeholder: 'paradise_…', help: 'Portal ParadisePag > Configurações e API.' },
       { key: 'baseUrl', label: 'URL da API (opcional)', secret: false, required: false, env: 'PARADISEPAG_BASE_URL', placeholder: 'https://multi.paradisepags.com/api/v1', help: 'Deixe em branco para usar o padrão.' },
+    ],
+  },
+  {
+    id: 'atomicfypag', name: 'AtomicfyPag', category: 'payment', experimental: true,
+    description: 'Pix.',
+    docsUrl: 'https://atomicfypag.com/docs',
+    // no webhookPath on purpose: every Pix already carries the address, nothing to paste in their panel
+    fields: [
+      { key: 'apiKey', label: 'Secret Key', secret: true, required: true, env: 'ATOMICFYPAG_API_KEY', aliases: ['secretKey'], placeholder: 'lgprod_sk_…', help: 'Painel AtomicfyPag > API. É a que começa com lgprod_sk_.' },
     ],
   },
   {
