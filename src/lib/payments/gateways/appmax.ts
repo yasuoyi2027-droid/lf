@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isTrue, loadIntegration } from '@/lib/integrations/config';
+import { loadIntegration } from '@/lib/integrations/config';
 import { onlyDigits } from '@/lib/checkout/validation';
 import { paymentMessage } from '../messages';
 import { brtIso, testFailure } from '../http';
@@ -13,17 +13,14 @@ import { apiOverride } from '@/lib/env';
 // Our payment id is the Appmax ORDER id (GET /v1/orders/{id} is the status endpoint).
 
 const cfg = () => loadIntegration('appmax');
-const hosts = (sandbox: boolean) => sandbox
-  ? { auth: 'https://auth.sandboxappmax.com.br', api: 'https://api.sandboxappmax.com.br', script: 'https://scripts.sandboxappmax.com.br/appmax.min.js' }
-  : { auth: 'https://auth.appmax.com.br', api: 'https://api.appmax.com.br', script: 'https://scripts.appmax.com.br/appmax.min.js' };
+const HOSTS = { auth: 'https://auth.appmax.com.br', api: 'https://api.appmax.com.br', script: 'https://scripts.appmax.com.br/appmax.min.js' };
 
 async function env() {
   const c = await cfg();
-  const sandbox = isTrue(c.values.sandbox);
   const v = c.values;
   return {
-    clientId: v.clientId, clientSecret: v.clientSecret, externalId: v.externalId, webhookSecret: v.webhookSecret, sandbox, script: hosts(sandbox).script,
-    api: apiOverride(process.env.APPMAX_API_BASE, hosts(sandbox).api), auth: apiOverride(process.env.APPMAX_AUTH_BASE, hosts(sandbox).auth),
+    clientId: v.clientId, clientSecret: v.clientSecret, externalId: v.externalId, webhookSecret: v.webhookSecret, script: HOSTS.script,
+    api: apiOverride(process.env.APPMAX_API_BASE, HOSTS.api), auth: apiOverride(process.env.APPMAX_AUTH_BASE, HOSTS.auth),
   };
 }
 
@@ -172,7 +169,6 @@ type AxOrder = { data?: { order?: { id?: number; status?: string; total?: number
 export const appmaxGateway: PaymentGateway = {
   id: 'appmax',
   name: 'Appmax',
-  experimental: true,
   configured: async () => (await cfg()).configured,
   async capabilities() {
     const e = await env();
@@ -216,7 +212,7 @@ export const appmaxGateway: PaymentGateway = {
       await accessToken();
       const e = await env();
       const warn = [!e.externalId && 'sem External ID (cartão desativado)', !e.webhookSecret && 'sem segredo do webhook'].filter(Boolean);
-      return { ok: true, message: `Credenciais aceitas pela Appmax${e.sandbox ? ' (sandbox)' : ''}.${warn.length ? ` Atenção: ${warn.join('; ')}.` : ''}` };
+      return { ok: true, message: `Credenciais aceitas pela Appmax.${warn.length ? ` Atenção: ${warn.join('; ')}.` : ''}` };
     } catch (e) {
       return { ok: false, message: e instanceof PaymentError && (e.status === 400 || e.status === 401) ? 'A Appmax recusou o Client ID / Client Secret.' : testFailure('Appmax', e) };
     }

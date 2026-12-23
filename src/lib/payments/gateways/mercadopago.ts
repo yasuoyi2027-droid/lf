@@ -97,7 +97,6 @@ async function create(req: PaymentRequest): Promise<PaymentResult> {
 export const mercadoPagoGateway: PaymentGateway = {
   id: 'mercadopago',
   name: 'Mercado Pago',
-  experimental: false,
   configured: async () => (await cfg()).configured,
   async capabilities() {
     const pk = (await cfg()).values.publicKey;

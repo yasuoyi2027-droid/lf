@@ -89,7 +89,6 @@ async function create(req: PaymentRequest, method: 'pix' | 'billet'): Promise<Pa
 export const ironPayGateway: PaymentGateway = {
   id: 'ironpay',
   name: 'IronPay',
-  experimental: true,
   configured: async () => (await cfg()).configured,
   capabilities: async () => ({ methods: ['pix', 'boleto'], maxInstallments: 1, cardTokenization: null }),
   createPix: req => create(req, 'pix'),

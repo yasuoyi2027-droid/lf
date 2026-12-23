@@ -31,4 +31,3 @@ export const loadIntegration = cache(async (id: IntegrationDef['id']): Promise<L
   return { values, configured, disabled, source: fromAdmin ? 'admin' : Object.keys(values).length ? 'env' : 'none' };
 });
 
-export const isTrue = (v: string | undefined) => v === 'true' || v === '1' || v === 'on';

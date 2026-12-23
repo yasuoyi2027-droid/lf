@@ -1,9 +1,8 @@
 import 'server-only';
-import { isTrue, loadIntegration } from '@/lib/integrations/config';
+import { loadIntegration } from '@/lib/integrations/config';
 import { apiOverride } from '@/lib/env';
 // Minimal Melhor Envio API v2 client. Docs: https://docs.melhorenvio.com.br/
-// Credentials from /admin > Integrações > Melhor Envio (env fallback MELHOR_ENVIO_TOKEN / _SANDBOX / _EMAIL_CONTATO).
-// Sandbox on -> https://sandbox.melhorenvio.com.br, otherwise production.
+// Credentials from /admin > Integrações > Melhor Envio (env fallback MELHOR_ENVIO_TOKEN / _EMAIL_CONTATO).
 
 export class MelhorEnvioError extends Error {
   constructor(message: string, public status?: number, public body?: unknown) { super(message); }
@@ -13,7 +12,7 @@ async function meConfig() {
   const c = await loadIntegration('melhorenvio');
   return {
     token: c.configured ? c.values.token : '',
-    base: apiOverride(process.env.MELHOR_ENVIO_API_BASE, isTrue(c.values.sandbox) ? 'https://sandbox.melhorenvio.com.br' : 'https://melhorenvio.com.br'),
+    base: apiOverride(process.env.MELHOR_ENVIO_API_BASE, 'https://melhorenvio.com.br'),
     contact: c.values.contactEmail || 'contato@loja.com.br',
   };
 }

@@ -2,7 +2,7 @@ import 'server-only';
 import { GATEWAYS } from '@/lib/payments';
 import { meFetch } from '@/lib/shipping/melhorenvio';
 import { INTEGRATION_FIELDS, type IntegrationDef } from './catalog';
-import { isTrue, loadIntegration } from './config';
+import { loadIntegration } from './config';
 import { testFailure } from '@/lib/payments/http';
 import { testTracking } from '@/lib/tracking/test';
 import { apiOverride } from '@/lib/env';
@@ -17,17 +17,16 @@ export async function testIntegration(id: IntegrationDef['id']): Promise<{ ok: b
   try {
     switch (id) {
       case 'mercadopago': case 'appmax': case 'paradisepag': case 'atomicfypag': case 'ironpay': {
-        const r = await GATEWAYS[id].test();
-        return GATEWAYS[id].experimental && r.ok ? { ...r, message: `${r.message} (integração experimental: faça uma venda de teste antes de divulgar)` } : r;
+        return GATEWAYS[id].test();
       }
       case 'melhorenvio': {
         try {
           const me = await meFetch<{ firstname?: string; email?: string }>('/api/v2/me');
-          return { ok: true, message: `Conectado ao Melhor Envio${me.firstname ? ` como ${me.firstname}` : ''}${isTrue(c.values.sandbox) ? ' (sandbox)' : ''}.` };
+          return { ok: true, message: `Conectado ao Melhor Envio${me.firstname ? ` como ${me.firstname}` : ''}.` };
         } catch (e) {
           const status = (e as { status?: number }).status;
           if (status === 401 || status === 403) {
-            return { ok: false, message: `O Melhor Envio recusou o token. Gere um novo em Melhor Envio > Configurações > Permissões de acesso${isTrue(c.values.sandbox) ? ' (no sandbox: o token do site normal não vale no sandbox)' : ' (se o token for do sandbox, ligue "Modo sandbox")'}.` };
+            return { ok: false, message: `O Melhor Envio recusou o token. Gere um novo em Melhor Envio > Configurações > Permissões de acesso.` };
           }
           return { ok: false, message: testFailure('Melhor Envio', e) };
         }

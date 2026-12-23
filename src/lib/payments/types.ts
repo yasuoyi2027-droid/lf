@@ -63,7 +63,6 @@ export interface PaymentGateway {
   id: GatewayId;
   name: string;
   /** written from the public docs, never run against the real API with real credentials */
-  experimental: boolean;
   configured(): Promise<boolean>;
   capabilities(): Promise<Capabilities>;
   createPix(req: PaymentRequest): Promise<PaymentResult>;

@@ -35,7 +35,6 @@ export type IntegrationDef = {
   /** Payment methods the gateway can take (payments only; the live list comes from listGateways()). */
   methods?: PayMethod[];
   /** written from the public docs, never run against the real API */
-  experimental?: boolean;
 };
 
 export const CATEGORY_LABEL: Record<IntegrationCategory, { title: string; description: string }> = {
@@ -48,13 +47,13 @@ export const CATEGORY_LABEL: Record<IntegrationCategory, { title: string; descri
 
 export const PAY_METHOD_LABEL: Record<PayMethod, string> = { pix: 'Pix', credit_card: 'Cartão de crédito', boleto: 'Boleto' };
 
-type Extra = Omit<IntegrationDef, 'id' | 'name' | 'fields' | 'docsUrl' | 'webhookPath' | 'experimental'> & { docsUrl?: string; name?: string };
+type Extra = Omit<IntegrationDef, 'id' | 'name' | 'fields' | 'docsUrl' | 'webhookPath'> & { docsUrl?: string; name?: string };
 
 /** Merges the shared definition (fields, docs, webhook) with the admin presentation. */
 function fromShared(id: SharedDef['id'], extra: Extra): IntegrationDef {
   const d = INTEGRATION_FIELDS[id];
   return {
-    id, name: extra.name ?? d.name, fields: d.fields, docsUrl: extra.docsUrl ?? d.docsUrl, webhookPath: d.webhookPath ?? null, experimental: d.experimental,
+    id, name: extra.name ?? d.name, fields: d.fields, docsUrl: extra.docsUrl ?? d.docsUrl, webhookPath: d.webhookPath ?? null,
     ...extra,
   } as IntegrationDef;
 }

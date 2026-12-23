@@ -86,7 +86,6 @@ const unsupported = async (): Promise<PaymentResult> => { throw new PaymentError
 export const atomicfyPagGateway: PaymentGateway = {
   id: 'atomicfypag',
   name: 'AtomicfyPag',
-  experimental: true,
   configured: async () => (await cfg()).configured,
   capabilities: async () => ({ methods: ['pix'], maxInstallments: 1, cardTokenization: null }),
   createPix,

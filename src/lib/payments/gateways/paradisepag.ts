@@ -11,7 +11,8 @@ import { gatewayFetch, pngToBase64, testFailure } from '../http';
 import { PaymentError, type PaymentGateway, type PaymentRequest, type PaymentResult, type PaymentStatus, type RemotePayment } from '../types';
 import { apiOverride } from '@/lib/env';
 
-// ParadisePag, written from https://multi.paradisepags.com/documentation (read again 2026-12-22). EXPERIMENTAL until the first real Pix.
+// ParadisePag, written from https://multi.paradisepags.com/documentation (read again 2026-12-23).
+// Their examples now show another host (oferta-processamento.org.ua). Keep multi.paradisepags.com, their own domain: the key and the CPF go there.
 // Only Pix (no card, no boleto). Auth: header X-API-Key. Amounts in centavos.
 // Ids: the creation answers a number (238), the webhook and get_transaction may bring another code ("iupJA3D4U82"). The only
 // thing that never changes is our own `reference`, so THAT is our payment id; the number is kept only for refunds.
@@ -101,7 +102,6 @@ const unsupported = async (): Promise<PaymentResult> => { throw new PaymentError
 export const paradisePagGateway: PaymentGateway = {
   id: 'paradisepag',
   name: 'ParadisePag',
-  experimental: true,
   configured: async () => (await cfg()).configured,
   capabilities: async () => ({ methods: ['pix'], maxInstallments: 1, cardTokenization: null }),
   createPix,

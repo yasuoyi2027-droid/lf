@@ -44,7 +44,6 @@ async function create(req: PaymentRequest): Promise<PaymentResult> {
 export const simulatedGateway: PaymentGateway = {
   id: 'simulated',
   name: 'Simulado (teste)',
-  experimental: false,
   configured: async () => simulatedAllowed(),
   capabilities: async () => ({ methods: ['pix', 'credit_card', 'boleto'], maxInstallments: 12, cardTokenization: { kind: 'simulated' } }),
   createPix: create,

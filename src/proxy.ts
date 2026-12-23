@@ -29,13 +29,13 @@ function csp(nonce: string): string {
     "default-src 'self'",
     // 'strict-dynamic': scripts loaded by our (nonce-carrying) scripts are trusted (pixels, Mercado Pago/Appmax SDKs).
     // The host list is only a fallback for old browsers that ignore 'strict-dynamic'.
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''} https://sdk.mercadopago.com https://*.mercadopago.com https://*.mlstatic.com https://connect.facebook.net https://www.googletagmanager.com https://*.googletagmanager.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://analytics.tiktok.com https://cdn.utmify.com.br https://scripts.appmax.com.br https://scripts.sandboxappmax.com.br`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''} https://sdk.mercadopago.com https://*.mercadopago.com https://*.mlstatic.com https://connect.facebook.net https://www.googletagmanager.com https://*.googletagmanager.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://analytics.tiktok.com https://cdn.utmify.com.br https://scripts.appmax.com.br`,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://vercel.com https://*.public.blob.vercel-storage.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com https://viacep.com.br https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.doubleclick.net https://www.google.com https://www.googleadservices.com https://*.facebook.com https://*.tiktok.com https://*.tiktokw.us https://*.appmax.com.br https://*.sandboxappmax.com.br https://*.utmify.com.br",
-    "frame-src 'self' https://*.doubleclick.net https://www.googletagmanager.com https://*.mercadopago.com https://*.mercadolibre.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://*.appmax.com.br https://*.sandboxappmax.com.br",
+    "connect-src 'self' https://vercel.com https://*.public.blob.vercel-storage.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com https://viacep.com.br https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.doubleclick.net https://www.google.com https://www.googleadservices.com https://*.facebook.com https://*.tiktok.com https://*.tiktokw.us https://*.appmax.com.br https://*.utmify.com.br",
+    "frame-src 'self' https://*.doubleclick.net https://www.googletagmanager.com https://*.mercadopago.com https://*.mercadolibre.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://*.appmax.com.br",
     "media-src 'self' blob: https://*.public.blob.vercel-storage.com", // product videos
     "object-src 'none'",
     "base-uri 'self'",

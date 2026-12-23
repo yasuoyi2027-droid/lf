@@ -93,7 +93,7 @@ export async function paymentSetup(): Promise<PaymentSetup> {
 }
 
 export type GatewayInfo = {
-  id: GatewayId; name: string; configured: boolean; experimental: boolean; methods: PaymentMethod[]; maxInstallments: number;
+  id: GatewayId; name: string; configured: boolean; methods: PaymentMethod[]; maxInstallments: number;
   /** settings that are missing for some method (e.g. MP public key for cards) */
   notes: string[];
   envVars: string[]; fields: { key: string; label: string; secret: boolean; required: boolean; help: string }[];
@@ -116,7 +116,7 @@ export async function listGateways(): Promise<GatewayInfo[]> {
     if (id === 'appmax' && !loaded.values.externalId) notes.push('Sem External ID: cartão desativado.');
     if (loaded.disabled) notes.push('Desativado no painel.');
     return {
-      id, name: g.name, configured, experimental: g.experimental, methods: caps.methods, maxInstallments: caps.maxInstallments, notes,
+      id, name: g.name, configured, methods: caps.methods, maxInstallments: caps.maxInstallments, notes,
       envVars: def.fields.map(f => f.env).filter((e): e is string => !!e),
       fields: def.fields.map(f => ({ key: f.key, label: f.label, secret: f.secret, required: f.required, help: f.help })),
       webhookUrl: def.webhookPath ? siteUrl(def.webhookPath) : null, docsUrl: def.docsUrl,

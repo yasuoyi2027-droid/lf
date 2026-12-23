@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { db, schema } from '@/lib/db';
 import { getIntegration, listSavedIntegrations, maskSecret } from '@/lib/integrations';
-import { GATEWAYS, isGatewayId, listGateways, simulatedAllowed } from '@/lib/payments';
+import { GATEWAYS, isGatewayId, listGateways } from '@/lib/payments';
 import { testTracking } from '@/lib/tracking/test';
 import { INTEGRATIONS, integrationDef, type IntegrationDef, type IntegrationView, type PayMethod, type PaymentRouting } from './integrations-catalog';
 
@@ -67,8 +67,6 @@ export async function getPaymentRouting(): Promise<{ saved: Partial<PaymentRouti
   const [saved, gateways] = await Promise.all([readAdminSetting<Partial<PaymentRouting>>(ROUTING_KEY, {}), listGateways().catch(() => [])]);
   const effective: Partial<PaymentRouting> = {};
   for (const g of gateways) for (const m of g.routedMethods) effective[m as PayMethod] = g.id;
-  // Same last fallback as resolveGateway: the test gateway takes what no real gateway can (never in production).
-  if (simulatedAllowed()) for (const m of ['pix', 'credit_card', 'boleto'] as PayMethod[]) effective[m] ??= 'simulated';
   return { saved, effective };
 }
 
@@ -120,7 +118,7 @@ async function runTest(id: string, v: (k: string) => string): Promise<TestResult
   }
   switch (id) {
     case 'melhorenvio': {
-      const base = ['true', '1', 'on'].includes(v('sandbox')) ? 'https://sandbox.melhorenvio.com.br' : 'https://melhorenvio.com.br';
+      const base = 'https://melhorenvio.com.br';
       const res = await call(`${base}/api/v2/me`, { headers: { Accept: 'application/json', Authorization: `Bearer ${v('token')}`, 'User-Agent': `Loja (${v('contactEmail') || 'contato@loja.com'})` } });
       if (res.status === 401 || res.status === 403) return { ok: false, message: 'O Melhor Envio recusou o token. Gere um novo e confira se marcou as permissões.' };
       if (!res.ok) return { ok: false, message: `O Melhor Envio respondeu com erro (${res.status}).` };

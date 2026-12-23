@@ -25,7 +25,6 @@ export type IntegrationDef = {
   /** relative webhook URL to paste in the provider panel (see listGateways().webhookUrl for the full URL with token) */
   webhookPath?: string;
   /** written from the public docs, never run against the real API */
-  experimental?: boolean;
   logo?: string;
   fields: IntegrationField[];
 };
@@ -44,7 +43,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     ],
   },
   {
-    id: 'appmax', name: 'Appmax', category: 'payment', experimental: true,
+    id: 'appmax', name: 'Appmax', category: 'payment',
     description: 'Pix, cartão e boleto pela API v1 (OAuth). O cartão é tokenizado no navegador pelo Appmax JS.',
     docsUrl: 'https://docs.appmax.com.br',
     webhookPath: '/api/webhooks/appmax/',
@@ -53,11 +52,10 @@ export const INTEGRATIONS: IntegrationDef[] = [
       { key: 'clientSecret', label: 'Client Secret', secret: true, required: true, env: 'APPMAX_CLIENT_SECRET', help: 'Aparece uma única vez ao gerar a credencial.' },
       { key: 'externalId', label: 'External ID', secret: false, required: false, env: 'APPMAX_EXTERNAL_ID', help: 'No mesmo cartão das credenciais. Necessário para aceitar cartão.' },
       { key: 'webhookSecret', label: 'Segredo do Webhook', secret: true, required: false, env: 'APPMAX_WEBHOOK_SECRET', help: 'API > Webhooks: cole a URL mostrada aqui, escolha os eventos de pedido e defina um segredo (32 a 64 caracteres).' },
-      { key: 'sandbox', label: 'Modo sandbox (teste)', secret: false, required: false, env: 'APPMAX_SANDBOX', type: 'boolean', help: 'Ligado = ambiente de testes da Appmax.' },
     ],
   },
   {
-    id: 'paradisepag', name: 'ParadisePag', category: 'payment', experimental: true,
+    id: 'paradisepag', name: 'ParadisePag', category: 'payment',
     description: 'Pix. (A API pública da ParadisePag não documenta cartão nem boleto.)',
     docsUrl: 'https://multi.paradisepags.com/documentation',
     webhookPath: '/api/webhooks/paradisepag/',
@@ -67,7 +65,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     ],
   },
   {
-    id: 'atomicfypag', name: 'AtomicfyPag', category: 'payment', experimental: true,
+    id: 'atomicfypag', name: 'AtomicfyPag', category: 'payment',
     description: 'Pix.',
     docsUrl: 'https://atomicfypag.com/docs',
     // no webhookPath on purpose: every Pix already carries the address, nothing to paste in their panel
@@ -76,7 +74,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     ],
   },
   {
-    id: 'ironpay', name: 'IronPay', category: 'payment', experimental: true,
+    id: 'ironpay', name: 'IronPay', category: 'payment',
     description: 'Pix e boleto. (Cartão na IronPay exige os dados do cartão no servidor da loja, então fica desativado por segurança.)',
     docsUrl: 'https://docs.ironpayapp.com.br',
     webhookPath: '/api/webhooks/ironpay/',
@@ -93,7 +91,6 @@ export const INTEGRATIONS: IntegrationDef[] = [
     fields: [
       { key: 'token', label: 'Token', secret: true, required: true, env: 'MELHOR_ENVIO_TOKEN', help: 'Melhor Envio > Configurações > Permissões de acesso > Gerar token (marque cotação, carrinho, compra, geração, impressão, rastreio e leitura de usuário).' },
       { key: 'contactEmail', label: 'E-mail técnico', secret: false, required: false, env: 'MELHOR_ENVIO_EMAIL_CONTATO', type: 'email', help: 'O Melhor Envio pede um e-mail de contato nas chamadas.' },
-      { key: 'sandbox', label: 'Modo sandbox (teste)', secret: false, required: false, env: 'MELHOR_ENVIO_SANDBOX', type: 'boolean', help: 'Ligado = sandbox.melhorenvio.com.br (token do sandbox).' },
     ],
   },
   {

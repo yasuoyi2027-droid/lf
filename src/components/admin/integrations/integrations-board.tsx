@@ -109,7 +109,6 @@ function IntegrationCard({ def, view, index, onOpen }: { def: IntegrationDef; vi
             const live = !configured || (view.methods ?? def.methods!).includes(m);
             return <span key={m} title={live ? undefined : 'Falta configuração para este meio'} className={cx('rounded-md px-1.5 py-0.5 text-[11px] font-medium', live ? 'bg-gray-100 text-gray-600' : 'bg-gray-50 text-gray-400 line-through')}>{PAY_METHOD_LABEL[m]}</span>;
           })}
-          {def.experimental && <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200" title="Feito a partir da documentação pública. Faça uma venda de teste antes de usar.">Beta</span>}
         </div>
       )}
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
@@ -178,11 +177,6 @@ function ConfigDrawer({ def, view, webhookBase, onClose }: { def: IntegrationDef
           <ul className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {view.notes.map(n => <li key={n} className="flex items-start gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />{n}</li>)}
           </ul>
-        )}
-        {def.experimental && (
-          <p className="flex items-start gap-2 rounded-xl bg-amber-50/60 p-3 text-xs leading-relaxed text-amber-900">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" /> Integração nova (beta), feita a partir da documentação pública. Antes de divulgar, faça uma compra de teste de valor baixo.
-          </p>
         )}
 
         <div>
@@ -259,8 +253,6 @@ function ConfigDrawer({ def, view, webhookBase, onClose }: { def: IntegrationDef
 }
 
 const METHOD_ICON: Record<PayMethod, LucideIcon> = { pix: QrCode, credit_card: CreditCard, boleto: Receipt };
-/** The server only reports 'simulated' as effective where test payments are allowed (never in production). */
-const SIMULATED_LABEL = 'Pagamento de teste (só no seu computador)';
 
 export function RoutingEditor({ views, saved, effective }: { views: IntegrationView[]; saved: Partial<PaymentRouting>; effective: Partial<PaymentRouting> }) {
   const [r, setR] = useState<PaymentRouting>({ pix: saved.pix ?? '', credit_card: saved.credit_card ?? '', boleto: saved.boleto ?? '' });
@@ -268,14 +260,13 @@ export function RoutingEditor({ views, saved, effective }: { views: IntegrationV
   const { run, pending } = useRunAction();
   const usable = (id: string) => { const v = views.find(x => x.id === id); return !!v && v.enabled && v.status !== 'not_configured'; };
   const anyGateway = PAYMENT_GATEWAYS.some(g => usable(g.id));
-  const usingTest = Object.values(effective).includes('simulated');
   return (
     <div className="space-y-4">
       {!anyGateway && (
         <Card className="border-amber-200 bg-amber-50/60">
           <div className="flex items-start gap-3 text-sm text-amber-900">
             <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
-            <div><p className="font-medium">Nenhum gateway de pagamento ligado.</p><p className="text-amber-800">Configure pelo menos um na aba Integrações para a loja poder vender.{usingTest && ' Por enquanto, só o pagamento de teste funciona (no seu computador); ele não existe na loja no ar.'}</p></div>
+            <div><p className="font-medium">Nenhum gateway de pagamento ligado.</p><p className="text-amber-800">Configure pelo menos um na aba Integrações para a loja poder vender.</p></div>
           </div>
         </Card>
       )}
@@ -287,7 +278,7 @@ export function RoutingEditor({ views, saved, effective }: { views: IntegrationV
             const options = PAYMENT_GATEWAYS.filter(g => g.methods?.includes(m));
             const canTake = (id: string) => (views.find(x => x.id === id)?.methods ?? []).includes(m);
             const eff = effective[m];
-            const effName = eff === 'simulated' ? SIMULATED_LABEL : PAYMENT_GATEWAYS.find(g => g.id === eff)?.name;
+            const effName = PAYMENT_GATEWAYS.find(g => g.id === eff)?.name;
             return (
               <div key={m} className="rounded-2xl border border-gray-200 p-3.5 sm:p-4">
                 <div className="mb-3 flex items-center gap-2.5">
