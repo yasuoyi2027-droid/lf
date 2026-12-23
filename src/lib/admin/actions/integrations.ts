@@ -1,7 +1,6 @@
 'use server';
 import { z } from 'zod';
 import { saveIntegration } from '@/lib/integrations';
-import { syncNuvemshop } from '@/lib/integrations/nuvemshop';
 import { logSecurity } from '@/lib/security-log';
 import { adminAction, fail } from '../action';
 import { integrationDef, type PayMethod } from '../integrations-catalog';
@@ -80,14 +79,4 @@ export async function savePaymentRoutingAction(input: Record<PayMethod, string>)
     await writeAdminSetting(ROUTING_KEY, r);
     await logSecurity('payments', { userId: me.id, who: me.name, detail: 'Quem recebe cada pagamento' });
   }, { ...owner, message: 'Roteamento salvo! Os próximos pedidos já usam essa escolha.' });
-}
-
-/** "Atualizar agora": reads the stock of the Nuvemshop store. */
-export async function syncNuvemshopAction() {
-  const r = await adminAction(async () => {
-    const x = await syncNuvemshop();
-    if (!x.ok) fail(x.message);
-    return x.message;
-  }, owner);
-  return r.ok ? { ...r, message: r.data } : r;
 }

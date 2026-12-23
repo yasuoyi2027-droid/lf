@@ -4,7 +4,7 @@
 // (brand tile, step-by-step help, category). 'blob' (image uploads) is admin-only, so it is defined here.
 import { INTEGRATION_FIELDS, type IntegrationDef as SharedDef } from '@/lib/integrations/catalog';
 
-export type IntegrationCategory = 'pagamentos' | 'frete' | 'email' | 'marketing' | 'estoque' | 'armazenamento';
+export type IntegrationCategory = 'pagamentos' | 'frete' | 'email' | 'marketing' | 'armazenamento';
 export type PayMethod = 'pix' | 'credit_card' | 'boleto';
 
 export type IntegrationField = {
@@ -43,7 +43,6 @@ export const CATEGORY_LABEL: Record<IntegrationCategory, { title: string; descri
   frete: { title: 'Frete', description: 'Cálculo de frete no checkout e compra de etiquetas.' },
   email: { title: 'E-mail', description: 'Envio dos e-mails de pedido (confirmação, envio, etc.).' },
   marketing: { title: 'Rastreamento de vendas', description: 'Envia cada venda com a origem (UTM) para você ver o resultado dos anúncios.' },
-  estoque: { title: 'Estoque', description: 'Junte o estoque desta loja com o da Nuvemshop para não vender a mesma peça duas vezes.' },
   armazenamento: { title: 'Armazenamento', description: 'Onde ficam as fotos que você envia pelo painel.' },
 };
 
@@ -177,16 +176,6 @@ export const INTEGRATIONS: IntegrationDef[] = [
       'No Google Analytics: Administrador > Fluxos de dados > seu site. Copie o "ID da métrica" (G-…).',
       'Na mesma tela, abra "Chaves secretas da API do Measurement Protocol", crie uma e copie.',
       'Google Ads (opcional): Metas > Conversões > sua compra > Configurar tag. Copie o ID (AW-…) e o rótulo.',
-    ],
-  }),
-  fromShared('nuvemshop', {
-    name: 'Nuvemshop', category: 'estoque', tagline: 'Um estoque só para as duas lojas: vendeu lá, some daqui.',
-    brand: { bg: '#0050c3', fg: '#ffffff', mark: 'N' }, docsLabel: 'Ver como a Nuvemshop gera o token',
-    steps: [
-      'Entre no portal de parceiros da Nuvemshop (partners.nuvemshop.com.br) e crie um aplicativo para a sua própria loja.',
-      'Marque a permissão de produtos (write_products).',
-      'Instale o aplicativo na sua loja. No fim a Nuvemshop entrega o token de acesso e o ID da loja (user_id).',
-      'Cole os dois aqui. Preço, fotos e textos não mudam: só o estoque é lido.',
     ],
   }),
   {

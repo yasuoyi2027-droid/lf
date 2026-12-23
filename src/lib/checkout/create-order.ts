@@ -12,7 +12,6 @@ import { addOrderEvent, expireOrder, markOrderPaid } from '@/lib/orders';
 import { getGateway, paymentMessage, paymentStatusLabel, PaymentError, resolveGateway, type PaymentGateway, type PaymentResult } from '@/lib/payments';
 import { reconcilePayment } from '@/lib/payments/apply';
 import { queueUtmify } from '@/lib/integrations/utmify';
-import { refreshStockFor } from '@/lib/integrations/nuvemshop';
 import { closeCartsForOrder, sendCartReminders } from '@/lib/carts';
 import { queueOrderPurchase } from '@/lib/tracking';
 import { captureCheckoutContext } from '@/lib/tracking/checkout';
@@ -122,7 +121,6 @@ export async function createOrder(input: CreateOrderInput, ctx: { ip?: string | 
   if ('error' in gw) return { ok: false, code: gw.code, error: gw.error };
   const providerName = gw.gateway.id;
 
-  await refreshStockFor([...input.items, ...input.bumps].map(i => i.variantId)); // no-op unless the Nuvemshop integration is on
   const pricing = await priceCart({
     items: input.items, bumps: input.bumps, couponCode: input.couponCode, cep: input.address.cep, shippingId: input.shippingId, paymentMethod: input.payment.method,
   });

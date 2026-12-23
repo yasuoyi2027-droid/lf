@@ -1,11 +1,11 @@
 // Money helpers. All amounts are integer cents (BRL).
 
-/** "R$129,90" — same format as the original store (no space after R$). */
+/** "R$129,90" (no space after R$). */
 export function brl(cents: number): string {
   return 'R$' + (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Interest-free installments: up to `max`, each at least `minCents` (original store: 6x, min R$ 40). */
+/** Interest-free installments: up to `max`, each at least `minCents` (6x, min R$ 40). */
 export function installments(cents: number, max = 6, minCents = 4000): { n: number; eachCents: number } | null {
   const n = Math.min(max, Math.floor(cents / minCents));
   return n >= 2 ? { n, eachCents: Math.round(cents / n) } : null;

@@ -4,7 +4,6 @@ import { meFetch } from '@/lib/shipping/melhorenvio';
 import { INTEGRATION_FIELDS, type IntegrationDef } from './catalog';
 import { isTrue, loadIntegration } from './config';
 import { testFailure } from '@/lib/payments/http';
-import { testNuvemshop } from './nuvemshop';
 import { testTracking } from '@/lib/tracking/test';
 import { apiOverride } from '@/lib/env';
 
@@ -48,7 +47,6 @@ export async function testIntegration(id: IntegrationDef['id']): Promise<{ ok: b
         const r = await testTracking(id, 'check');
         return { ok: r.ok !== false, message: r.message };
       }
-      case 'nuvemshop': return await testNuvemshop();
       case 'utmify':
         // UTMify has no read-only endpoint, and test orders (isTest) are accepted even with a wrong token.
         return { ok: true, message: 'Token salvo. A UTMify não tem como validar o token sem registrar uma venda: confira na UTMify depois do primeiro pedido (o histórico do pedido mostra cada envio).' };

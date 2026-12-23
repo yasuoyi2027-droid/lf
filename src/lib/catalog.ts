@@ -466,7 +466,7 @@ export async function sitemapData() {
   return { products: prods, collections: cols, pages };
 }
 
-/** SEO titles imported from the old store often already end with the store name: avoid "X | Loja | Loja". */
+/** SEO titles may already end with the store name: avoid "X | Loja | Loja". */
 export async function seoTitle(title: string | null | undefined, fallback: string): Promise<string | { absolute: string }> {
   const t = (title || '').trim();
   if (!t) return fallback;

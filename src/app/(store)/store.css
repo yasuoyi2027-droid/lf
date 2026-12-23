@@ -1,4 +1,4 @@
-/* Storefront styles. Measurements ported from preview/store.css (measured on the original store).
+/* Storefront styles.
    Everything is scoped under .lf so it never leaks into /admin or /checkout after a client-side navigation. */
 .lf { --primary: var(--color-primary); --primary-dark: var(--color-primary-dark); --bg: var(--color-bg); --pink: var(--color-pink); --adbar: var(--color-adbar);
   --ink: #000; --line: rgba(0,0,0,.1);

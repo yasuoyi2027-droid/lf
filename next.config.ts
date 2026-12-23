@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // lets several dev servers/builds run side by side (NEXT_DIST_DIR=.next-admin pnpm dev -p 3002)
   distDir: process.env.NEXT_DIST_DIR || '.next',
-  trailingSlash: true, // same URLs as the original store (/produtos/<handle>/)
+  trailingSlash: true, // /produtos/<handle>/
   turbopack: {
     rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } },
   },

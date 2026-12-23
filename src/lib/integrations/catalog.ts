@@ -17,9 +17,9 @@ export type IntegrationField = {
 };
 
 export type IntegrationDef = {
-  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'nuvemshop';
+  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google';
   name: string;
-  category: 'payment' | 'shipping' | 'email' | 'tracking' | 'stock';
+  category: 'payment' | 'shipping' | 'email' | 'tracking';
   description: string;
   docsUrl: string;
   /** relative webhook URL to paste in the provider panel (see listGateways().webhookUrl for the full URL with token) */
@@ -145,16 +145,6 @@ export const INTEGRATIONS: IntegrationDef[] = [
       { key: 'apiSecret', label: 'Chave secreta da API (Measurement Protocol)', secret: true, required: false, env: 'GA4_API_SECRET', help: 'Mesma tela do fluxo > "Chaves secretas da API do Measurement Protocol" > Criar.' },
       { key: 'adsId', label: 'ID de conversão do Google Ads (opcional)', secret: false, required: false, env: 'GOOGLE_ADS_ID', placeholder: 'AW-123456789', help: 'Google Ads > Metas > Conversões > sua conversão de compra > Configurar tag > "ID de conversão" (AW-…).' },
       { key: 'adsPurchaseLabel', label: 'Rótulo da conversão de compra (opcional)', secret: false, required: false, env: 'GOOGLE_ADS_PURCHASE_LABEL', placeholder: 'AbC-D_efG-h12_34-567', help: 'Na mesma tela, o "Rótulo de conversão".' },
-    ],
-  },
-  {
-    id: 'nuvemshop', name: 'Nuvemshop (estoque)', category: 'stock', experimental: true,
-    description: 'Um estoque só para as duas lojas: o que vender lá sai daqui também.',
-    docsUrl: 'https://tiendanube.github.io/api-documentation/authentication',
-    fields: [
-      { key: 'storeId', label: 'ID da loja na Nuvemshop', secret: false, required: true, env: 'NUVEMSHOP_STORE_ID', placeholder: '1234567', help: 'É o "user_id" que vem junto com o token.' },
-      { key: 'accessToken', label: 'Token de acesso', secret: true, required: true, env: 'NUVEMSHOP_ACCESS_TOKEN', help: 'Token do aplicativo com permissão de produtos (write_products).' },
-      { key: 'pushSales', label: 'Dar baixa lá também', secret: false, required: false, env: 'NUVEMSHOP_PUSH', type: 'boolean', help: 'Ligado: venda paga aqui diminui o estoque na Nuvemshop (e cancelamento devolve). Desligado: só lê o estoque de lá, e você dá baixa na Nuvemshop na mão quando enviar o pedido.' },
     ],
   },
 ];

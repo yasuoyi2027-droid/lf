@@ -8,7 +8,6 @@ import { randomToken } from '@/lib/crypto';
 import { brl } from '@/lib/money';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { queueUtmify } from '@/lib/integrations/utmify';
-import { refreshStockFor } from '@/lib/integrations/nuvemshop';
 import { offerProducts } from '@/lib/offers';
 import type { UpsellOrder, UpsellView } from '@/lib/offers/types';
 import { dropUnpaidOrder } from '@/lib/orders';
@@ -118,7 +117,6 @@ export async function buyUpsell(input: { token: string; itemId: string; variantI
   const gateway = await pixAvailable();
   if (!gateway) return { ok: false, error: 'O Pix está indisponível agora. Tente de novo em alguns minutos.' };
 
-  await refreshStockFor([input.variantId]);
   const [v] = await db.select({ v: schema.productVariants, p: schema.products }).from(schema.productVariants).innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
     .where(eq(schema.productVariants.id, input.variantId)).limit(1);
   if (!v || v.p.id !== cfg.productId || v.p.status !== 'active') return { ok: false, gone: true, error: 'Esta oferta não está mais disponível.' };

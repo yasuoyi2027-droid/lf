@@ -10,7 +10,6 @@ import { queueBackInStock } from '@/lib/stock-alerts';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { getGateway, isGatewayId, GATEWAYS } from '@/lib/payments';
 import { queueUtmify } from '@/lib/integrations/utmify';
-import { queueNuvemshopOrder } from '@/lib/integrations/nuvemshop';
 import { queueOrderPurchase } from '@/lib/tracking';
 import { meTrackingUrl } from '@/lib/shipping/melhorenvio';
 
@@ -92,7 +91,6 @@ export async function markOrderPaid(orderId: number, actor = 'webhook'): Promise
   });
   if (!changed) return;
   queueUtmify(orderId, 'paid');
-  queueNuvemshopOrder(orderId, 'baixa');
   queueOrderPurchase(orderId); // Meta CAPI / TikTok Events API / GA4 MP, event_id order_<number>_purchase (src/lib/tracking)
   await defer(async () => {
     await sendOrderEmail('approved', orderId);
@@ -203,7 +201,7 @@ async function cancelInternal(orderId: number, actor: string, opts: CancelOpts):
     return { refunded, released };
   });
   if (opts.outcome && done) { opts.outcome.releasedStock = done.released; opts.outcome.refunded = done.refunded; }
-  if (done && done.released) { queueNuvemshopOrder(orderId, 'devolucao'); queueBackInStock(); }
+  if (done && done.released) queueBackInStock();
   if (done && done.refunded) queueUtmify(orderId, opts.providerRefunded === 'charged_back' ? 'chargedback' : 'refunded');
   if (done && !opts.silent && opts.providerRefunded !== 'charged_back') {
     await defer(() => sendOrderEmail('cancelled', orderId, { reason: opts.reason, refunded, expired: opts.expired }));

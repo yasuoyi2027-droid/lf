@@ -1,4 +1,4 @@
-// Line icons drawn like the original store's (stroke-only, thin).
+// Line icons (stroke-only, thin).
 type P = { c?: string; s?: number };
 
 export const ChevDown = ({ c = 'var(--color-bg)', s = 12 }: P) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.6" aria-hidden><path d="M5 9l7 7 7-7" /></svg>;
