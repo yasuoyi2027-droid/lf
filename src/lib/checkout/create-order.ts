@@ -44,7 +44,7 @@ const splitName = (name: string) => {
 };
 
 const PIX_BUDGET_MS = 27_000; // for all the tries together (the routes stop at 45 s)
-const PIX_TRY_MS = 9_000; // for one gateway while there is another one to try
+const PIX_TRY_MS = 12_000; // for one gateway while there is another one to try
 
 function withLimit<T>(p: Promise<T>, ms: number, name: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -102,7 +102,7 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
       paymentId: r.paymentId, paymentProvider: provider.id, paymentData: { ...r.data, statusDetail: r.statusDetail ?? undefined } as PaymentData, paymentStatus, updatedAt: new Date(),
     }).where(eq(schema.orders.id, orderId));
     const label = payment.method === 'pix' ? 'Pix' : payment.method === 'boleto' ? 'Boleto' : `Cartão${r.data.cardLast4 ? ` final ${r.data.cardLast4}` : ''} em ${payment.method === 'credit_card' ? payment.installments : 1}x`;
-    await addOrderEvent(orderId, 'payment', `${label}: ${paymentStatusLabel(r.status)}${r.status === 'rejected' || r.status === 'in_process' ? ` – ${r.message}` : ''} · ${brl(o.totalCents)}`, actor,
+    await addOrderEvent(orderId, 'payment', `${label}: ${paymentStatusLabel(r.status)}${r.status === 'rejected' || r.status === 'in_process' ? ` – ${r.message}` : ''} · ${brl(o.totalCents)}${r.note ? ` (${provider.name}: ${r.note})` : ''}`, actor,
       { paymentId: r.paymentId, status: r.status, statusDetail: r.statusDetail, provider: provider.id });
     if (r.status === 'approved') await markOrderPaid(orderId, provider.id);
     else if (payment.method === 'pix' && r.data.pixQrCode) queueOrderPurchase(orderId); // ads may count the purchase here (Marketing > "Quando contar a venda")

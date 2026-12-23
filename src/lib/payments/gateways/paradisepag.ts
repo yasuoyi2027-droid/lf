@@ -7,7 +7,7 @@ import { siteUrl } from '@/lib/checkout/site';
 import { onlyDigits } from '@/lib/checkout/validation';
 import { orderRef, readOrderRef } from '../order-ref';
 import { paymentMessage } from '../messages';
-import { gatewayFetch, pngToBase64, testFailure } from '../http';
+import { fullThenRequired, gatewayFetch, pngToBase64, testFailure } from '../http';
 import { PaymentError, type PaymentGateway, type PaymentRequest, type PaymentResult, type PaymentStatus, type RemotePayment } from '../types';
 import { apiOverride } from '@/lib/env';
 
@@ -61,22 +61,27 @@ const HALF_HOUR = 30 * 60_000;
 async function createPix(req: PaymentRequest): Promise<PaymentResult> {
   const postback = siteUrl('/api/webhooks/paradisepag/');
   const a = req.payer.address;
-  const reference = `${orderRef(req.orderId)}-${randomBytes(4).toString('hex')}`; // one per attempt
-  const body = {
-    amount: req.amountCents, currency: 'BRL', payment_method: 'pix', description: req.description.slice(0, 120), reference,
+  let reference = '';
+  const full = {
+    amount: req.amountCents, currency: 'BRL', payment_method: 'pix', description: req.description.slice(0, 120),
     postback_url: postback.startsWith('https://') ? postback : undefined,
     source: 'api_externa', // no product registered in their panel
     customer: { name: req.payer.name, email: req.payer.email, document: onlyDigits(req.payer.cpf), phone: onlyDigits(req.payer.phone) },
     address: { street: a.street, number: a.number, complement: a.complement || undefined, neighborhood: a.district, city: a.city, state: a.state, zipcode: onlyDigits(a.cep) },
   };
-  const send = () => pp<PpTx & { data?: PpTx; transaction?: PpTx }>('/transaction', { body, timeoutMs: 12_000 });
-  // the same reference never charges twice, so a slow or broken answer can be asked again
-  const r = await send().catch(e => { if (e instanceof PaymentError && (e.status ?? 0) < 500) throw e; return send(); });
+  const required = { amount: full.amount, description: full.description, source: full.source, customer: full.customer };
+  const { r, note } = await fullThenRequired(only => {
+    reference = `${orderRef(req.orderId)}-${randomBytes(4).toString('hex')}`; // one per attempt
+    const body = { ...(only ? required : full), reference };
+    const send = () => pp<PpTx & { data?: PpTx; transaction?: PpTx }>('/transaction', { body, timeoutMs: 12_000 });
+    // the same reference never charges twice, so a slow or broken answer can be asked again
+    return send().catch(e => { if (e instanceof PaymentError && (e.status ?? 0) < 500) throw e; return send(); });
+  });
   const t = r.transaction ?? r.data ?? r;
   if (!t.qr_code) throw new PaymentError(`ParadisePag: resposta sem o código Pix${r.message || r.error ? ` (${r.message || r.error})` : ''}`);
   const expires = parseDate(t.expires_at);
   return {
-    paymentId: reference, status: 'pending', statusDetail: 'pending', message: paymentMessage('pending'),
+    paymentId: reference, status: 'pending', statusDetail: 'pending', message: paymentMessage('pending'), note,
     data: {
       pixQrCode: t.qr_code, pixQrCodeBase64: await qrBase64(t.qr_code_base64), providerTx: { ref: reference, id: String(t.transaction_id ?? '') },
       pixExpiresAt: expires && Date.parse(expires) > Date.now() ? expires : new Date(Date.now() + HALF_HOUR).toISOString(),

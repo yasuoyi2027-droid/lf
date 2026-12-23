@@ -20,6 +20,8 @@ export type PaymentRequest = {
 };
 
 export type PaymentResult = {
+  /** extra detail for the order history (admin only) */
+  note?: string;
   paymentId: string | null;
   status: PaymentStatus;
   statusDetail: string | null;

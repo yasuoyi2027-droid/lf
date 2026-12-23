@@ -9,7 +9,7 @@ import { onlyDigits } from '@/lib/checkout/validation';
 import { apiOverride } from '@/lib/env';
 import { orderRef, readOrderRef } from '../order-ref';
 import { paymentMessage } from '../messages';
-import { gatewayFetch, testFailure } from '../http';
+import { fullThenRequired, gatewayFetch, testFailure } from '../http';
 import { PaymentError, type PaymentGateway, type PaymentRequest, type PaymentResult, type PaymentStatus, type RemotePayment } from '../types';
 
 // AtomicfyPag, written from https://atomicfypag.com/api/v1/docs/ai.md (read 2026-12-23). EXPERIMENTAL until the first real Pix.
@@ -45,26 +45,29 @@ type Envelope = { objectId?: string; data?: Tx; message?: string };
 async function createPix(req: PaymentRequest): Promise<PaymentResult> {
   const postback = siteUrl('/api/webhooks/atomicfypag/');
   const a = req.payer.address;
-  const reference = `${orderRef(req.orderId)}-${randomBytes(4).toString('hex')}`; // one per attempt
+  let reference = '';
   const title = req.description.slice(0, 120);
-  const body = {
-    amount: req.amountCents, paymentMethod: 'pix', externalRef: reference,
+  const customer = { name: req.payer.name, email: req.payer.email, phone: onlyDigits(req.payer.phone) || undefined, document: { type: 'cpf', number: onlyDigits(req.payer.cpf) } };
+  const full = () => ({
     postbackUrl: postback.startsWith('https://') ? postback : undefined,
     // one line with the whole order: the total already has discounts and shipping
     items: [{ title, quantity: 1, tangible: true, unitPrice: req.amountCents, externalRef: reference }],
     customer: {
-      name: req.payer.name, email: req.payer.email, phone: onlyDigits(req.payer.phone) || undefined,
-      document: { type: 'cpf', number: onlyDigits(req.payer.cpf) },
+      ...customer,
       address: { street: a.street, streetNumber: a.number, complement: a.complement || undefined, zipCode: onlyDigits(a.cep), neighborhood: a.district, city: a.city, state: a.state, country: 'BR' },
     },
-  };
-  const send = () => af<Envelope>('/transactions', { body, timeoutMs: 12_000, headers: { 'x-idempotency-key': reference } });
-  // the same key never charges twice, so a slow or broken answer can be asked again
-  const r = await send().catch(e => { if (e instanceof PaymentError && (e.status ?? 0) < 500) throw e; return send(); });
+  });
+  const { r, note } = await fullThenRequired(only => {
+    reference = `${orderRef(req.orderId)}-${randomBytes(4).toString('hex')}`; // one per attempt
+    const body = { amount: req.amountCents, paymentMethod: 'pix', externalRef: reference, ...(only ? { customer } : full()) };
+    const send = () => af<Envelope>('/transactions', { body, timeoutMs: 12_000, headers: { 'x-idempotency-key': reference } });
+    // the same key never charges twice, so a slow or broken answer can be asked again
+    return send().catch(e => { if (e instanceof PaymentError && (e.status ?? 0) < 500) throw e; return send(); });
+  });
   const emv = r?.data?.pix?.qrcode;
   if (!emv) throw new PaymentError(`AtomicfyPag: resposta sem o código Pix${r?.message ? ` (${r.message})` : ''}`);
   return {
-    paymentId: reference, status: 'pending', statusDetail: 'pending', message: paymentMessage('pending'),
+    paymentId: reference, status: 'pending', statusDetail: 'pending', message: paymentMessage('pending'), note,
     data: {
       // they send only the text code: the picture is drawn here
       pixQrCode: emv, pixQrCodeBase64: (await QRCode.toBuffer(emv, { errorCorrectionLevel: 'M', margin: 2, width: 440 })).toString('base64'),

@@ -15,6 +15,7 @@ export async function gatewayFetch<T>(label: string, url: string, init: { method
   try { json = text ? JSON.parse(text) : null; } catch { json = null; }
   if (!res.ok) {
     const j = json as Record<string, unknown> | null;
+    if (init.body !== undefined) console.error(`[${label}] HTTP ${res.status}:`, hide(text).slice(0, 500));
     const first = (k: string) => (Array.isArray(j?.[k]) ? (j![k] as Record<string, unknown>[])[0] : undefined);
     const detail = (first('cause')?.description as string) || (first('errors')?.description as string) || (first('error_messages')?.description as string)
       || (j?.message as string) || '';
@@ -32,6 +33,22 @@ function errorCodes(j: Record<string, unknown> | null): string[] {
   const keys = ['code', 'errorCode', 'error', 'type', 'reason', 'details', 'detail', 'refusedReason', 'requestId'];
   const found = at.flatMap(o => keys.map(k => o[k])).filter((v): v is string | number => (typeof v === 'string' && !!v) || typeof v === 'number');
   return [...new Set(found.map(v => hide(String(v)).slice(0, 120)))].slice(0, 4);
+}
+
+/**
+ * Sends a new charge with everything; when the gateway refuses the data (400/422: nothing was created), sends once more with
+ * only the required fields. The note tells, in the order history, whether an optional field was the problem.
+ */
+export async function fullThenRequired<T>(send: (onlyRequired: boolean) => Promise<T>): Promise<{ r: T; note?: string }> {
+  try { return { r: await send(false) }; } catch (e) {
+    if (!(e instanceof PaymentError) || (e.status !== 400 && e.status !== 422)) throw e;
+    const why = e.message;
+    try { return { r: await send(true), note: `saiu só com os dados obrigatórios; com endereço e itens foi recusado: ${why}` }; }
+    catch (e2) {
+      if (e2 instanceof PaymentError) throw new PaymentError(`${e2.message}. Recusou também só com os dados obrigatórios (nome, e-mail, telefone, CPF e valor)`, e2.publicMessage, e2.status);
+      throw e2;
+    }
+  }
 }
 
 /** Brasília-time ISO string with explicit offset ("2026-12-17T10:30:00.000-03:00"). */
