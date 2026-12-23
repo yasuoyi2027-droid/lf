@@ -1,6 +1,7 @@
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/lib/db';
+import { BULK_MAX, type BulkProduct } from './bulk';
 import { normalizeSort, type CollectionSort } from './sort';
 
 const SOLD_STATUSES = sql`('paid', 'processing', 'shipped', 'delivered')`;
@@ -124,8 +125,10 @@ export type ListRow = CatalogProduct & {
 
 const SOLD_OUT = sql`not exists (select 1 from product_variants v where v.product_id = p.id and (v.stock > 0 or not v.track_stock))`;
 
-export async function productsList(f: { q?: string; tab?: string; col?: string; ordem?: string; page?: string }) {
-  const page = Math.max(1, Number(f.page) || 1);
+type ListFilter = { q?: string; tab?: string; col?: string };
+
+/** Same filter for the list and for "edit everything in bulk". */
+function listFilter(f: ListFilter) {
   const tab: ProductTab = (['active', 'draft', 'soldout', 'archived'] as const).find(t => t === f.tab) ?? 'all';
   const base: SQL[] = [];
   if (f.col && /^\d+$/.test(f.col)) base.push(sql`exists (select 1 from product_collections pc where pc.product_id = p.id and pc.collection_id = ${Number(f.col)})`);
@@ -138,7 +141,12 @@ export async function productsList(f: { q?: string; tab?: string; col?: string; 
     all: null, active: sql`p.status = 'active'`, draft: sql`p.status = 'draft'`, archived: sql`p.status = 'archived'`, soldout: sql`p.status <> 'archived' and ${SOLD_OUT}`,
   };
   const join = (parts: (SQL | null)[]) => { const w = parts.filter((x): x is SQL => !!x); return w.length ? sql.join(w, sql` and `) : undefined; };
-  const where = join([...base, tabWhere[tab]]);
+  return { tab, base: join(base), where: join([...base, tabWhere[tab]]) };
+}
+
+export async function productsList(f: ListFilter & { ordem?: string; page?: string }) {
+  const page = Math.max(1, Number(f.page) || 1);
+  const { tab, base, where } = listFilter(f);
   const order = f.ordem === 'titulo' ? sql`p.title asc` : f.ordem === 'estoque' ? sql`stock asc, p.id` : f.ordem === 'vendidos' ? sql`sold desc, p.position` : f.ordem === 'preco' ? sql`price asc nulls last, p.id` : sql`p.position, p.id desc`;
 
   const [rows, counts] = await Promise.all([
@@ -156,12 +164,33 @@ export async function productsList(f: { q?: string; tab?: string; col?: string; 
         count(*) filter (where p.status = 'draft')::int as draft,
         count(*) filter (where p.status = 'archived')::int as archived,
         count(*) filter (where p.status <> 'archived' and ${SOLD_OUT})::int as soldout
-      from products p ${join(base) ? sql`where ${join(base)}` : sql``}`),
+      from products p ${base ? sql`where ${base}` : sql``}`),
   ]);
   const c = [...counts][0] ?? { all: 0, active: 0, draft: 0, archived: 0, soldout: 0 };
   const tabCounts: Record<ProductTab, number> = { all: Number(c.all), active: Number(c.active), draft: Number(c.draft), archived: Number(c.archived), soldout: Number(c.soldout) };
   const list: ListRow[] = [...rows].map(r => ({ ...toProduct(r), maxPrice: r.max_price == null ? null : Number(r.max_price), variantList: r.variant_list }));
   return { rows: list, tab, tabCounts, total: tabCounts[tab], page };
+}
+
+/* ---------------- bulk editor ---------------- */
+
+/** Ids of every product of a list filter (all pages), in store order. */
+export async function filteredProductIds(f: ListFilter): Promise<number[]> {
+  const { where } = listFilter(f);
+  const rows = await db.execute<{ id: number }>(sql`select p.id from products p ${where ? sql`where ${where}` : sql``} order by p.position, p.id desc limit ${BULK_MAX}`);
+  return [...rows].map(r => Number(r.id));
+}
+
+export async function bulkProducts(ids: number[]): Promise<BulkProduct[]> {
+  if (!ids.length) return [];
+  const rows = await db.execute<BulkProduct>(sql`
+    select p.id, p.title, p.status, p.weight_grams as "weightGrams",
+      (select url from product_images i where i.product_id = p.id order by i.position, i.id limit 1) as image,
+      coalesce((select json_agg(json_build_object('id', v.id, 'title', array_to_string(v.option_values, ' / '), 'priceCents', v.price_cents, 'compareAtCents', v.compare_at_cents,
+        'stock', greatest(v.stock, 0), 'trackStock', v.track_stock, 'sku', v.sku) order by v.position, v.id)
+        from product_variants v where v.product_id = p.id), '[]'::json) as variants
+    from products p where p.id in (${sql.join(ids.map(i => sql`${i}`), sql`, `)}) order by p.position, p.id desc`);
+  return [...rows].map(r => ({ ...r, id: Number(r.id) }));
 }
 
 /** Collections for pickers, with a cover (collection image or first product photo). */

@@ -9,6 +9,7 @@ import { sanitizeHtml } from '../sanitize';
 import { deleteStoredFileIfUnused } from '../storage';
 import { isSafeLink } from '@/lib/theme/schema';
 import { slugify } from '../format';
+import { BULK_MAX, type BulkPayload } from './bulk';
 import { normalizeSort } from './sort';
 
 const c = schema.collections;
@@ -135,6 +136,53 @@ export async function quickEditVariantsAction(productId: number, updates: { vari
     });
     queueBackInStock();
   }, { message: 'Produto atualizado.' });
+}
+
+const bulkCents = z.number().int().max(100_000_00, 'Tem um preço alto demais. Confira.');
+const bulkStock = z.number().int().min(0, 'Estoque não pode ser negativo.').max(1_000_000);
+const bulkSchema = z.object({
+  products: z.array(z.object({
+    id, title: z.string().trim().min(1, 'Tem produto sem nome.').max(200, 'Tem um nome longo demais (máx. 200 letras).').optional(), status: z.enum(['active', 'draft', 'archived']).optional(),
+    weightGrams: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  })).max(BULK_MAX),
+  variants: z.array(z.object({
+    id, priceCents: bulkCents.min(1, 'O preço não pode ficar zerado.').optional(), compareAtCents: bulkCents.min(0).nullable().optional(),
+    stock: z.object({ from: bulkStock, to: bulkStock }).optional(), trackStock: z.boolean().optional(), sku: z.string().trim().max(80).nullable().optional(),
+  })).max(BULK_MAX * 300),
+});
+
+/** Bulk editor screen: saves only what changed, all or nothing. */
+export async function bulkEditAction(input: BulkPayload) {
+  return adminAction(async () => {
+    const d = bulkSchema.parse(input);
+    if (!d.products.length && !d.variants.length) fail('Nada mudou.');
+    await db.transaction(async tx => {
+      const touched = new Set(d.products.map(p => p.id));
+      if (d.variants.length) {
+        // stock moves by the difference, so a sale made while the screen was open is not lost
+        const rows = d.variants.map(v => ({
+          id: v.id, price: v.priceCents ?? null, set_compare: v.compareAtCents !== undefined, compare: v.compareAtCents || null,
+          delta: v.stock ? v.stock.to - v.stock.from : null, track: v.trackStock ?? null, set_sku: v.sku !== undefined, sku: v.sku || null,
+        }));
+        const done = await tx.execute<{ product_id: number; bad: boolean }>(sql`
+          update product_variants v set
+            price_cents = coalesce(x.price, v.price_cents),
+            compare_at_cents = case when x.set_compare then x.compare else v.compare_at_cents end,
+            stock = case when x.delta is null then v.stock else greatest(0, greatest(0, v.stock) + x.delta) end,
+            track_stock = coalesce(x.track, v.track_stock),
+            sku = case when x.set_sku then x.sku else v.sku end
+          from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(id int, price int, set_compare bool, compare int, delta int, track bool, set_sku bool, sku text)
+          where v.id = x.id
+          returning v.product_id, ((x.price is not null or x.set_compare) and v.compare_at_cents is not null and v.compare_at_cents <= v.price_cents) as bad`);
+        if (done.length !== new Set(d.variants.map(v => v.id)).size) fail('Algum produto mudou ou foi apagado enquanto você editava. Recarregue a página.');
+        if ([...done].some(r => r.bad)) fail('O preço riscado precisa ser maior que o preço de venda, ou fique vazio.');
+        for (const r of done) touched.add(Number(r.product_id));
+      }
+      for (const { id: pid, ...set } of d.products) if (Object.keys(set).length) await tx.update(schema.products).set(set).where(eq(schema.products.id, pid));
+      await tx.update(schema.products).set({ updatedAt: new Date() }).where(inArray(schema.products.id, [...touched]));
+    });
+    queueBackInStock();
+  }, { message: 'Tudo salvo! Já está valendo na loja.' });
 }
 
 /** Bulk: adds products to the end of a collection (keeps the ones already there). */

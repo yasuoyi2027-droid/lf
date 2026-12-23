@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, ArrowUpDown, Copy, ExternalLink, Eye, EyeOff, FolderPlus, FolderTree, Minus, PackageSearch, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Archive, ArrowUpDown, Copy, ExternalLink, Eye, EyeOff, FolderPlus, FolderTree, Minus, PackageSearch, Pencil, Plus, Search, TableProperties, Trash2, X } from 'lucide-react';
 import { brl, discountPercent } from '@/lib/money';
 import { deleteProductsAction, duplicateProductAction, setProductsStatusAction } from '@/lib/admin/actions/products';
 import { addProductsToCollectionAction, quickEditVariantsAction } from '@/lib/admin/catalog/actions';
 import type { CollectionChoice, ListRow, ProductTab } from '@/lib/admin/catalog/queries';
-import { cx, inputCls } from '../ui/basic';
+import { btn, cx, inputCls } from '../ui/basic';
 import { Button, Checkbox, Spinner, useQueryParams, useRunAction } from '../ui/controls';
 import { useConfirm } from '../ui/feedback';
 import { MoneyInput } from '../ui/editors';
@@ -75,7 +75,7 @@ export function ProductsToolbar({ tab, counts, collections }: { tab: ProductTab;
   );
 }
 
-export function ProductsList({ rows, collections }: { rows: ListRow[]; collections: CollectionChoice[] }) {
+export function ProductsList({ rows, collections, total, allHref }: { rows: ListRow[]; collections: CollectionChoice[]; total: number; allHref: string }) {
   const [sel, setSel] = useState<number[]>([]);
   const { run, pending } = useRunAction();
   const confirm = useConfirm();
@@ -94,7 +94,9 @@ export function ProductsList({ rows, collections }: { rows: ListRow[]; collectio
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="sticky top-14 z-10 overflow-hidden">
             <div className="flex flex-wrap items-center gap-2 border-b border-[#dcaeb5]/50 bg-[#fbf3f4] px-3 py-2.5 sm:px-4">
               <Checkbox checked={all} indeterminate={!all} onChange={on => setSel(on ? ids : [])} label="Marcar todos" />
-              <span className="mr-auto text-sm font-semibold text-[#5a1f2d]">{valid.length} marcado{valid.length > 1 ? 's' : ''}</span>
+              <span className="mr-auto text-sm font-semibold text-[#5a1f2d]">{valid.length} marcado{valid.length > 1 ? 's' : ''}
+                {all && total > rows.length && <Link href={allHref} className="ml-2 font-medium underline underline-offset-2">Editar os {total} da lista toda</Link>}</span>
+              <Link href={`/admin/produtos/em-massa/?ids=${valid.join(',')}`} className={btn('primary', 'sm')}><TableProperties className="h-3.5 w-3.5" /> Editar em massa</Link>
               <Button size="sm" loading={pending} onClick={() => run(() => setProductsStatusAction(valid, 'active'), done)}><Eye className="h-3.5 w-3.5" /> Pôr à venda</Button>
               <Button size="sm" loading={pending} onClick={() => run(() => setProductsStatusAction(valid, 'draft'), done)}><EyeOff className="h-3.5 w-3.5" /> Esconder</Button>
               <AddToCollection collections={collections} onPick={cid => run(() => addProductsToCollectionAction(valid, cid), done)} />
@@ -199,7 +201,7 @@ function StockEdit({ row }: { row: ListRow }) {
       </button>
       <Popover open={open} onClose={() => setOpen(false)} width="w-80" className="p-3">
         <p className="mb-2 text-sm font-semibold text-gray-900">Quantas peças você tem?</p>
-        {tracked.length === 0 ? <p className="text-sm text-gray-500">Este produto vende sem controlar estoque. Mude isso na página do produto.</p> : (
+        {tracked.length === 0 ? <p className="text-sm text-gray-500">Este produto vende mesmo sem estoque. Para mudar, marque ele e clique em “Editar em massa”.</p> : (
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
             {tracked.map(v => (
               <div key={v.id} className="flex items-center justify-between gap-2">

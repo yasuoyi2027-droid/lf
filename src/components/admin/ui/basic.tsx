@@ -26,7 +26,7 @@ const fieldBase =
 export const inputCls = fieldBase + ' w-full';
 export const textareaCls = inputCls.replace('h-10', 'min-h-24 py-2');
 /** No width: add w-full (forms) or w-auto (filters). */
-export const selectCls = fieldBase + ' pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%236b7280%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_.6rem_center] bg-no-repeat';
+export const selectCls = fieldBase + ' pr-8 appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2716%27%20height=%2716%27%20fill=%27none%27%20stroke=%27%236b7280%27%20stroke-width=%272%27%3E%3Cpath%20d=%27m4%206%204%204%204-4%27/%3E%3C/svg%3E")] bg-[length:16px] bg-[right_.6rem_center] bg-no-repeat';
 
 export function Card({ children, className, padded = true, id }: { children: React.ReactNode; className?: string; padded?: boolean; id?: string }) {
   return <section id={id} className={cx('min-w-0 rounded-xl border border-gray-200/80 bg-white shadow-[0_1px_0_rgba(16,24,40,.04),0_1px_3px_rgba(16,24,40,.05)]', padded && 'p-4 sm:p-5', className)}>{children}</section>;

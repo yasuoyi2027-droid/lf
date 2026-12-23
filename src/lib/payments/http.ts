@@ -17,10 +17,18 @@ export async function gatewayFetch<T>(label: string, url: string, init: { method
     const j = json as Record<string, unknown> | null;
     const first = (k: string) => (Array.isArray(j?.[k]) ? (j![k] as Record<string, unknown>[])[0] : undefined);
     const detail = (first('cause')?.description as string) || (first('errors')?.description as string) || (first('error_messages')?.description as string)
-      || (j?.message as string) || `HTTP ${res.status}`;
-    throw new PaymentError(`${label}: ${detail}`, undefined, res.status);
+      || (j?.message as string) || '';
+    throw new PaymentError(`${label}: ${[detail, `(${['HTTP ' + res.status, ...errorCodes(j)].join(', ')})`].filter(Boolean).join(' ')}`, undefined, res.status);
   }
   return json as T;
+}
+
+/** Short technical hints from an error answer (code, reason, request number), without e-mails or long numbers such as a CPF. */
+function errorCodes(j: Record<string, unknown> | null): string[] {
+  const at = [j, j?.error, j?.data].filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x));
+  const keys = ['code', 'errorCode', 'error', 'type', 'reason', 'details', 'detail', 'refusedReason', 'requestId'];
+  const found = at.flatMap(o => keys.map(k => o[k])).filter((v): v is string | number => (typeof v === 'string' && !!v) || typeof v === 'number');
+  return [...new Set(found.map(v => String(v).replace(/\S+@\S+/g, '***').replace(/\d[\d.\-/ ]{7,}\d/g, '***').slice(0, 120)))].slice(0, 4);
 }
 
 /** Brasília-time ISO string with explicit offset ("2026-12-17T10:30:00.000-03:00"). */
