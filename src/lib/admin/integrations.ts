@@ -3,7 +3,8 @@ import { blobConnected } from './storage';
 import { eq, inArray } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { db, schema } from '@/lib/db';
-import { getIntegration, listSavedIntegrations, maskSecret } from '@/lib/integrations';
+import { getIntegration, listSavedIntegrations, maskSecret, saveIntegration } from '@/lib/integrations';
+import { telegram } from '@/lib/alerts';
 import { GATEWAYS, isGatewayId, listGateways } from '@/lib/payments';
 import { testTracking } from '@/lib/tracking/test';
 import { INTEGRATIONS, integrationDef, type IntegrationDef, type IntegrationView, type PayMethod, type PaymentRouting } from './integrations-catalog';
@@ -140,6 +141,24 @@ async function runTest(id: string, v: (k: string) => string): Promise<TestResult
       const body = (await res.json().catch(() => ({}))) as { name?: string };
       if (body.name === 'restricted_api_key') return { ok: true, message: 'Chave válida (permissão só de envio).' };
       return { ok: false, message: 'O Resend recusou a API Key. Crie uma nova em API Keys.' };
+    }
+    case 'telegram': {
+      type Chat = { id: number; type: string; first_name?: string; title?: string };
+      const me = await telegram<{ username: string }>(v('botToken'), 'getMe');
+      if (!me.ok || !me.result) return { ok: false, message: 'O Telegram não reconheceu esse token. Copie de novo a mensagem do BotFather.' };
+      const hello = `Abra t.me/${me.result.username} no seu Telegram, mande "oi" e clique em Testar conexão.`;
+      let chat = v('chatId'), who = '';
+      if (!chat) {
+        // whoever wrote to the bot last, only when the owner clicks here
+        const up = await telegram<{ message?: { chat: Chat } }[]>(v('botToken'), 'getUpdates', { limit: 100, allowed_updates: ['message'] });
+        const c = up.result?.filter(u => u.message).at(-1)?.message?.chat;
+        if (!c) return { ok: false, message: `Token certo! Falta só uma coisa: ${hello}` };
+        chat = String(c.id); who = c.title ?? c.first_name ?? '';
+      }
+      const r = await telegram(v('botToken'), 'sendMessage', { chat_id: chat, text: '✅ Pronto! Os avisos da loja chegam aqui: Pix que não foi gerado, erro na loja e tentativa de entrar no painel.' });
+      if (!r.ok) return { ok: false, message: `O bot não conseguiu falar com você. ${hello}` };
+      if (!v('chatId')) await saveIntegration('telegram', { config: { chatId: chat } });
+      return { ok: true, message: `Mensagem de teste enviada${who ? ` para ${who}. Não é você? Apague o número, mande "oi" do seu Telegram e salve` : ''}.` };
     }
     case 'blob': {
       const { list } = await import('@vercel/blob');

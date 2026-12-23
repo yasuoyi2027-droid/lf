@@ -7,6 +7,7 @@ import { CARTS_PAGE, listCarts, listUnpaidPix, pixStats } from '@/lib/admin/quer
 import { Card, EmptyState, Page, PageHeader } from '@/components/admin/ui/basic';
 import { Pagination, SearchInput, ViewTabs } from '@/components/admin/ui/controls';
 import { CartsHowItWorks, CartsList } from '@/components/admin/recovery/carts-list';
+import { RecoveryCouponCard } from '@/components/admin/recovery/coupon-card';
 import { PixHowItWorks, PixList } from '@/components/admin/recovery/pix-list';
 
 export const metadata: Metadata = { title: 'Recuperar vendas' };
@@ -34,6 +35,7 @@ export default async function RecoveryPage({ searchParams }: { searchParams: Pro
         <Card className="!p-4"><p className="text-xs text-gray-500">Parado nos carrinhos</p><p className="mt-1 text-xl font-semibold tabular-nums">{brl(Number(stats?.openCents ?? 0))}</p></Card>
         <Card className="!p-4 max-sm:col-span-2"><p className="text-xs text-gray-500">Vendas recuperadas</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700">{brl(px.recoveredCents + Number(stats?.recoveredCents ?? 0))}</p></Card>
       </div>
+      {isPix && <RecoveryCouponCard initial={s.offers.recovery} />}
       <Card padded={false}>
         <div className="border-b border-gray-100 px-2 pt-1"><ViewTabs current={isPix ? ver : carts.view} tabs={[
           { value: 'pix', label: 'Pix não pagos', count: px.open, href: '/admin/carrinhos/' },

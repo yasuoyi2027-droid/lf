@@ -2,6 +2,7 @@ import 'server-only';
 import { after } from 'next/server';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
+import { isRecoveryCode } from '@/lib/checkout/revive';
 import { loadTrackingConfig } from './config';
 import { fromOrderTracking } from './context';
 import { sendGoogle } from './google';
@@ -106,13 +107,16 @@ export async function orderTrackData(o: Order): Promise<{ data: TrackData; custo
 }
 
 /** Platforms that already received this order's Purchase (order_events), so a replayed webhook never double counts. */
-async function alreadySent(o: Order): Promise<Set<Platform>> {
+export async function alreadySent(o: Order, onlyFirst = false): Promise<Set<Platform>> {
   // 1-click purchase: choosing another size creates a new order for the same offer, which must not count again
   const ids = o.parentOrderId == null ? [o.id] : (await db.execute<{ id: number }>(sql`
     select distinct s.id from orders s join order_items i on i.order_id = s.id
     where s.parent_order_id = ${o.parentOrderId} and i.offer in (select offer from order_items where order_id = ${o.id})`)).map(r => Number(r.id));
+  // same purchase, made again with the coupon for who did not pay: the first Pix already counted
+  if (isRecoveryCode(o.couponCode)) ids.push(...(await db.execute<{ id: number }>(sql`select order_id as id from coupons where code = ${o.couponCode} and order_id is not null`)).map(r => Number(r.id)));
+  if (onlyFirst) ids.splice(0, ids.length, ...ids.filter(i => i !== o.id));
   const rows = await db.select({ data: schema.orderEvents.data }).from(schema.orderEvents)
-    .where(and(inArray(schema.orderEvents.orderId, ids.length ? ids : [o.id]), eq(schema.orderEvents.type, 'tracking'),
+    .where(and(inArray(schema.orderEvents.orderId, ids.length || onlyFirst ? ids : [o.id]), eq(schema.orderEvents.type, 'tracking'),
       sql`${schema.orderEvents.data}->>'kind' = 'conversion'`, sql`${schema.orderEvents.data}->>'event' = 'Purchase'`, sql`(${schema.orderEvents.data}->>'ok')::boolean`));
   return new Set(rows.map(r => (r.data as { platform: Platform }).platform));
 }

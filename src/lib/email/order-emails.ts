@@ -4,6 +4,7 @@ import { db, schema } from '@/lib/db';
 import { orderUrl, reviewUrl, siteUrl } from '@/lib/checkout/site';
 import { reviveUntil } from '@/lib/checkout/revive';
 import { adminEmail, getBrand, sendEmailResult } from './index';
+import type { RecoveryOffer } from '@/lib/checkout/recovery-coupon';
 import type { RecoveryStep } from './recovery-plan';
 import {
   adminNewOrderEmail, orderCancelledEmail, orderDeliveredEmail, orderProcessingEmail, orderReceivedEmail, orderShippedEmail, paymentApprovedEmail, pixReminderEmail,
@@ -16,7 +17,7 @@ const LABEL: Record<OrderEmailKind, string> = {
   review_request: 'Lembrete de avaliação', cancelled: 'Pedido cancelado', admin_new_order: 'Novo pedido (admin)',
   pix_soon: 'Pix quase vencendo', pix_expired: 'Pix venceu', pix_day: 'Lembrete do dia seguinte', pix_last: 'Último lembrete',
 };
-type Opts = { reason?: string; refunded?: boolean; expired?: boolean };
+type Opts = { reason?: string; refunded?: boolean; expired?: boolean; coupon?: RecoveryOffer | null };
 
 /** Page with one button that stops the reminders of this order (also the target of the "cancel" button of Gmail). */
 export const stopUrl = (token: string) => siteUrl(`/api/checkout/stop-reminders/?token=${encodeURIComponent(token)}`);
@@ -37,7 +38,7 @@ export async function loadOrderEmail(kind: OrderEmailKind, orderId: number, opts
   switch (kind) {
     case 'received': t = orderReceivedEmail(b, eo, items, { order, pixQr: o.paymentData.pixQrCodeBase64 ? siteUrl(`/api/checkout/pix-qr/?token=${encodeURIComponent(o.publicToken)}`) : null }); break;
     case 'pix_soon': case 'pix_expired': case 'pix_day': case 'pix_last':
-      t = pixReminderEmail(b, kind, eo, items, { order, stop: stopUrl(o.publicToken), until: reviveUntil(o.createdAt) }); break;
+      t = pixReminderEmail(b, kind, eo, items, { order, stop: stopUrl(o.publicToken), until: reviveUntil(o.createdAt) }, opts.coupon); break;
     case 'approved': t = paymentApprovedEmail(b, eo, items, { order }); break;
     case 'processing': t = orderProcessingEmail(b, eo, items, { order }); break;
     case 'shipped': t = orderShippedEmail(b, eo, items, { order, track: siteUrl(`/rastreio/?numero=${o.number}&email=${encodeURIComponent(o.email)}`) }); break;

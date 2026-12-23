@@ -8,6 +8,7 @@ import { encrypt, decrypt, keyedHash, randomToken } from '@/lib/crypto';
 import { brl, installments } from '@/lib/money';
 import { tidyTitle } from '@/lib/colors';
 import { readAttribution } from '@/lib/analytics';
+import { cleanError, queueAlert } from '@/lib/alerts';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { scheduleRecovery } from '@/lib/email/recovery';
 import { addOrderEvent, expireOrder, markOrderPaid, reviveOrder } from '@/lib/orders';
@@ -73,10 +74,16 @@ async function pixWithFallback(first: PaymentGateway, req: PaymentRequest): Prom
       if (!next || deadline - Date.now() < 3_000) throw e;
       const msg = e instanceof Error ? e.message : String(e);
       console.error('[checkout] pix falhou, tentando outro gateway', req.orderId, `${provider.id} -> ${next.id}`, msg);
+      queueAlert({ title: `🟠 ${provider.name} não gerou um Pix`, lines: [`A loja tentou sozinha com ${next.name}.`, `Motivo: ${cleanError(msg)}`], key: `gateway:${provider.id}`, every: 1800, path: `/admin/pedidos/${req.orderId}/` });
       await addOrderEvent(req.orderId, 'payment', `${provider.name} não gerou o Pix (${msg}). Tentando com ${next.name}.`, 'system').catch(() => {});
     }
   }
   throw new PaymentError('Nenhum gateway de Pix');
+}
+
+/** A customer wanted to pay and could not: the owner hears right away, with the order to call her. */
+function pixAlert(o: { id: number; number: number; totalCents: number }, why: string) {
+  queueAlert({ title: '🔴 O Pix não foi gerado', lines: [`Pedido #${o.number} · ${brl(o.totalCents)}`, `Motivo: ${why}`, 'A cliente ficou sem pagar. Chame ela no WhatsApp.'], key: `pix:${o.id}`, every: 600, path: `/admin/pedidos/${o.id}/` });
 }
 
 /** Creates the payment at the provider for an existing pending order and stores the result. Never throws. */
@@ -111,10 +118,12 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
     if (r.status === 'approved') await markOrderPaid(orderId, provider.id);
     else if (payment.method === 'pix' && r.data.pixQrCode) queueOrderPurchase(orderId); // ads may count the purchase here (Marketing > "Quando contar a venda")
     if (r.status === 'rejected') queueUtmify(orderId, 'refused');
+    if (payment.method === 'pix' && r.status !== 'approved' && !r.data.pixQrCode) pixAlert(o, `${provider.name} respondeu “${paymentStatusLabel(r.status)}” e não mandou o código`);
     return { status: r.status, message: r.message };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('[checkout] pagamento falhou', orderId, msg);
+    if (payment.method === 'pix') pixAlert(o, cleanError(msg));
     await addOrderEvent(orderId, 'payment', `Falha ao criar pagamento: ${msg}`, 'system').catch(() => {});
     return { status: 'error', message: e instanceof PaymentError ? e.publicMessage : 'Não foi possível processar o pagamento. Tente novamente.' };
   }
@@ -123,6 +132,7 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
 /** Gateway for a new payment of this method; checks that a card token came from that gateway's SDK. */
 async function gatewayFor(payment: PaymentInput): Promise<{ gateway: PaymentGateway } | { error: string; code: 'payments_unavailable' | 'payment_method' }> {
   const gateway = await resolveGateway(payment.method);
+  if (!gateway) queueAlert({ title: '🔴 Uma cliente não conseguiu pagar', lines: ['Nenhum gateway está ligado para a forma que ela escolheu.'], key: 'no-gateway', every: 1800, path: '/admin/integracoes/' });
   if (!gateway) return { code: 'payments_unavailable', error: 'Esta forma de pagamento está indisponível no momento. Escolha outra ou fale com a gente pelo WhatsApp.' };
   if (payment.method === 'credit_card') {
     const tk = (await gateway.capabilities()).cardTokenization;
@@ -366,4 +376,14 @@ export async function sendReviewReminders(limit = 100): Promise<{ sent: number }
   let sent = 0;
   for (const r of rows) if (await sendOrderEmail('review_request', Number(r.id))) sent++;
   return { sent };
+}
+
+/** The Pix of this order ran out and she is back to buy again: closes it now, without waiting the 30 minutes of the general rule. */
+export async function expireIfOver(orderId: number): Promise<void> {
+  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
+  if (!o || o.status !== 'pending' || o.paidAt || o.paymentMethod !== 'pix') return;
+  const ends = o.paymentData.pixExpiresAt ? Date.parse(o.paymentData.pixExpiresAt) : o.createdAt.getTime() + 30 * 60_000;
+  if (ends > Date.now() - 60_000) return;
+  if (await reconcilePayment(o.id).catch(() => false)) return; // paid at the last second
+  await expireOrder(o.id);
 }

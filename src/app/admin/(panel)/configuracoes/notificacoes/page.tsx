@@ -12,6 +12,7 @@ import {
   type EmailItem, type EmailOrder, type Rendered,
 } from '@/lib/email/templates';
 import { getIntegrationViews } from '@/lib/admin/integrations';
+import { getSettings } from '@/lib/settings';
 import { loadIntegration } from '@/lib/integrations/config';
 import { Page, PageHeader } from '@/components/admin/ui/basic';
 import { InboxItem, InboxShell } from '@/components/admin/ui/inbox';
@@ -51,7 +52,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const link = (p: string) => `${b.siteUrl}${p}`;
   // the real sender (same rule as lib/email): the contact e-mail is only the reply-to, never the "De:"
   const sender = senderOf(resendCfg.values.from, b.storeName, b.siteUrl);
-  const remind = (step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last') => pixReminderEmail(b, step, order(), items, { order: link('/pedido/exemplo/'), stop: link('/'), until: new Date(Date.now() + REVIVE_DAYS * 86_400_000) });
+  const { recovery } = (await getSettings()).offers;
+  const remind = (step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last') => pixReminderEmail(b, step, order(), items, { order: link('/pedido/exemplo/'), stop: link('/'), until: new Date(Date.now() + REVIVE_DAYS * 86_400_000) },
+    recovery.enabled && (step === 'pix_last' || (step === 'pix_day' && recovery.when === 'day'))
+      ? { code: 'PIXEXEMPLO', percent: recovery.percent, endsAt: new Date(Date.now() + REVIVE_DAYS * 86_400_000), url: link('/checkout/'), totalCents: Math.round(349_80 * (1 - recovery.percent / 100)) + 19_90 } : null);
   const paid = { paymentStatus: 'approved', paymentMethod: 'credit_card' as const, paymentData: { installments: 3, cardBrand: 'visa', cardLast4: '4242' } };
   const shipped = { ...paid, trackingCode: 'AA123456789BR', trackingUrl: 'https://rastreamento.correios.com.br/app/index.php' };
 

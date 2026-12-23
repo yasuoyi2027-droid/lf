@@ -5,6 +5,8 @@ import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { loadIntegration } from '@/lib/integrations/config';
+import { getSettings } from '@/lib/settings';
+import { recoveryOffer } from '@/lib/checkout/recovery-coupon';
 import { reviveUntil } from '@/lib/checkout/revive';
 import { cancelScheduledEmail, sendEmailResult } from './index';
 import { loadOrderEmail, stopUrl } from './order-emails';
@@ -55,12 +57,18 @@ export async function scheduleRecovery(orderId: number): Promise<void> {
     const plan = recoveryPlan(expires, reviveUntil(o.createdAt).getTime());
     if (!plan.length) return;
 
+    // the coupon starts to count when the first e-mail that has it leaves, never before
+    const { recovery } = (await getSettings()).offers;
+    const withCoupon = (step: RecoveryStep) => step === 'pix_last' || (step === 'pix_day' && recovery.when === 'day');
+    const firstCoupon = plan.find(s => withCoupon(s.step));
+    const coupon = firstCoupon ? await recoveryOffer(orderId, { startsAt: new Date(firstCoupon.at - 5 * 60_000) }) : null;
+
     // saved before the first one leaves and after each one, so nothing scheduled is ever lost track of
     const mails: Mail[] = [];
     const [row] = await db.insert(ev).values({ orderId, type: 'email', actor: 'system', message: 'Recuperação do Pix ligada', data: { kind: 'recovery', mails } satisfies Run }).returning({ id: ev.id });
     let error = '';
     for (const s of plan) {
-      const m = (await stillWaiting(orderId)) && await loadOrderEmail(s.step, orderId);
+      const m = (await stillWaiting(orderId)) && await loadOrderEmail(s.step, orderId, { coupon: withCoupon(s.step) ? coupon : null });
       if (!m) break;
       const r = await sendEmailResult({ ...m, scheduledAt: new Date(s.at).toISOString(), unsubscribeUrl: stopUrl(o.publicToken) });
       if (!r.ok || !r.id) { error = r.error ?? 'sem número'; break; }

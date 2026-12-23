@@ -1,3 +1,4 @@
+import { cleanError, queueAlert } from '@/lib/alerts';
 import { cronAuthorized, unauthorized } from '@/lib/checkout/cron-auth';
 import { expireStaleOrders, sendReviewReminders } from '@/lib/checkout/create-order';
 import { syncTracking } from '@/lib/shipping';
@@ -11,7 +12,7 @@ import { runRetention } from '@/lib/privacy';
 export const maxDuration = 60;
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return unauthorized();
-  const run = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; } };
+  const run = async <T,>(fn: () => Promise<T>) => { try { return await fn(); } catch (e) { queueAlert({ title: '🟠 A rotina diária da loja falhou', lines: [cleanError(e)], key: 'cron' }); return { error: e instanceof Error ? e.message : String(e) }; } };
   return Response.json({
     expire: await run(() => expireStaleOrders(500)),
     backInStock: await run(() => notifyBackInStock()),

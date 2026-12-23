@@ -17,9 +17,9 @@ export type IntegrationField = {
 };
 
 export type IntegrationDef = {
-  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google';
+  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'telegram';
   name: string;
-  category: 'payment' | 'shipping' | 'email' | 'tracking';
+  category: 'payment' | 'shipping' | 'email' | 'tracking' | 'alerts';
   description: string;
   docsUrl: string;
   /** relative webhook URL to paste in the provider panel (see listGateways().webhookUrl for the full URL with token) */
@@ -142,6 +142,16 @@ export const INTEGRATIONS: IntegrationDef[] = [
       { key: 'apiSecret', label: 'Chave secreta da API (Measurement Protocol)', secret: true, required: false, env: 'GA4_API_SECRET', help: 'Mesma tela do fluxo > "Chaves secretas da API do Measurement Protocol" > Criar.' },
       { key: 'adsId', label: 'ID de conversão do Google Ads (opcional)', secret: false, required: false, env: 'GOOGLE_ADS_ID', placeholder: 'AW-123456789', help: 'Google Ads > Metas > Conversões > sua conversão de compra > Configurar tag > "ID de conversão" (AW-…).' },
       { key: 'adsPurchaseLabel', label: 'Rótulo da conversão de compra (opcional)', secret: false, required: false, env: 'GOOGLE_ADS_PURCHASE_LABEL', placeholder: 'AbC-D_efG-h12_34-567', help: 'Na mesma tela, o "Rótulo de conversão".' },
+    ],
+  },
+  // Warnings to the owner: src/lib/alerts.ts
+  {
+    id: 'telegram', name: 'Telegram', category: 'alerts',
+    description: 'Avisa no seu Telegram quando o Pix não é gerado, a loja dá erro ou alguém tenta entrar no painel.',
+    docsUrl: 'https://core.telegram.org/bots#botfather',
+    fields: [
+      { key: 'botToken', label: 'Token do bot', secret: true, required: true, env: 'TELEGRAM_BOT_TOKEN', placeholder: '123456789:AA…', help: 'O BotFather manda esse código quando você cria o bot.' },
+      { key: 'chatId', label: 'Seu número no Telegram', secret: false, required: false, env: 'TELEGRAM_CHAT_ID', help: 'Deixe vazio: a loja descobre sozinha depois que você manda um "oi" para o bot. Para trocar de pessoa, apague, mande "oi" do outro Telegram e salve.' },
     ],
   },
 ];

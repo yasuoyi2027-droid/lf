@@ -47,9 +47,9 @@ export async function offerResults(days = 30): Promise<OfferResults> {
       (select coalesce(sum(i.quantity * i.price_cents),0) from order_items i join cur on cur.id = i.order_id where i.offer like 'bump:%') bump_cents,
       (select count(distinct e.order_id) from order_events e where e.type = 'upsell' and e.created_at >= ${since}) upsell_seen,
       (select count(*) from cur where parent_order_id is not null) upsell_orders, (select coalesce(sum(total_cents),0) from cur where parent_order_id is not null) upsell_cents,
-      (select count(*) from coupons c where c.order_id is not null and c.created_at >= ${since}) made,
-      (select count(*) from cur join coupons c on c.code = upper(cur.coupon_code) and c.order_id is not null) used,
-      (select coalesce(sum(cur.total_cents),0) from cur join coupons c on c.code = upper(cur.coupon_code) and c.order_id is not null) thanks_cents
+      (select count(*) from coupons c where c.order_id is not null and c.code like 'VOLTA%' and c.created_at >= ${since}) made,
+      (select count(*) from cur join coupons c on c.code = upper(cur.coupon_code) and c.order_id is not null and c.code like 'VOLTA%') used,
+      (select coalesce(sum(cur.total_cents),0) from cur join coupons c on c.code = upper(cur.coupon_code) and c.order_id is not null and c.code like 'VOLTA%') thanks_cents
     from cur`)];
   const n = (k: string) => Number(a?.[k] ?? 0);
   return {

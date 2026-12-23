@@ -221,13 +221,15 @@ export function orderReceivedEmail(b: Brand, o: EmailOrder, items: EmailItem[], 
  * Pix made and not paid. Only true urgency: the hour is the real end of the code and `until` the real end of the one-click link.
  * Every one of them can cross with a payment, so all say what to do when it is already paid.
  */
-export function pixReminderEmail(b: Brand, step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last', o: EmailOrder, items: EmailItem[], links: { order: string; stop: string; until: Date }): Rendered {
+export function pixReminderEmail(b: Brand, step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last', o: EmailOrder, items: EmailItem[], links: { order: string; stop: string; until: Date }, coupon?: { code: string; percent: number; endsAt: Date; url: string; totalCents: number | null } | null): Rendered {
   const name = firstName(o.name), who = plainFirst(o.name);
   const first = tidyTitle(items[0]?.title ?? 'pedido'), more = items.length - 1;
   const what = more > 0 ? `${first} e mais ${more} ${more === 1 ? 'peça' : 'peças'}` : first;
   const ends = o.paymentData.pixExpiresAt ? timeBR(o.paymentData.pixExpiresAt) : null;
   const total = brl(o.totalCents);
-  const c = {
+  const off = coupon && (step === 'pix_day' || step === 'pix_last') ? coupon : null;
+  const pay = off?.totalCents != null ? brl(off.totalCents) : null;
+  const plainCopy = {
     pix_soon: {
       subject: ends ? `${who}, seu Pix vence às ${ends}` : `${who}, seu Pix está quase vencendo`, badge: 'Falta pouco', title: ends ? `Seu Pix vence às ${ends}` : 'Seu Pix está quase vencendo',
       text: `${name}, suas peças continuam separadas para você até o Pix vencer. É só copiar o código e pagar no app do banco.`, cta: `Pagar ${total}`, pre: `${what}: ainda dá tempo de garantir.`,
@@ -245,14 +247,26 @@ export function pixReminderEmail(b: Brand, step: 'pix_soon' | 'pix_expired' | 'p
       text: `${name}, este é o nosso último e-mail sobre este pedido. Depois do dia ${dayBR(links.until)} o link abaixo deixa de funcionar e seria preciso montar o carrinho de novo.`, cta: `Gerar Pix de ${total}`, pre: `O link do seu pedido vale até ${dayBR(links.until)}.`,
     },
   }[step];
+  const c = !off ? plainCopy : step === 'pix_day' ? {
+    subject: `${who}, você ganhou ${off.percent}% OFF no seu pedido`, badge: 'Só para você', title: `${off.percent}% de desconto para fechar seu pedido`,
+    text: `${name}, suas escolhas ainda estão aqui e agora com desconto. Toque no botão: a compra abre com os seus dados preenchidos e o cupom aplicado.`,
+    cta: pay ? `Pagar ${pay}` : `Usar meus ${off.percent}%`, pre: pay ? `De ${total} por ${pay}. Vale até ${dayBR(off.endsAt)}.` : `Seu cupom já está aplicado. Vale até ${dayBR(off.endsAt)}.`,
+  } : {
+    subject: `Último lembrete: ${off.percent}% OFF até ${dayBR(off.endsAt)}`, badge: 'Último lembrete', title: `Seu desconto de ${off.percent}% vale até ${dayBR(off.endsAt)}`,
+    text: `${name}, este é o nosso último e-mail sobre este pedido. Toque no botão: a compra abre com os seus dados preenchidos e o cupom aplicado.`,
+    cta: pay ? `Pagar ${pay}` : `Usar meus ${off.percent}%`, pre: pay ? `De ${total} por ${pay}, com seus dados já preenchidos.` : 'Seus dados e o cupom já estão preenchidos.',
+  };
+  const go = off ? off.url : links.order;
   const live = step === 'pix_soon';
   const wa = b.whatsapp ? `https://wa.me/${b.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Tenho uma dúvida sobre o pedido #${o.number}.`)}` : '';
   const body = [
     badge(b, c.badge), h1(esc(c.title)), p(c.text),
     live && o.paymentData.pixQrCode ? box(`<div style="font-size:12px;font-weight:700;color:${MUTED};margin:0 0 6px;">Pix Copia e Cola</div>
       <div style="font-family:Menlo,Consolas,monospace;font-size:11px;line-height:1.5;word-break:break-all;background:#ffffff;border:1px dashed ${b.primary};border-radius:8px;padding:10px 12px;color:${INK};">${esc(o.paymentData.pixQrCode)}</div>`) : '',
-    button(b, links.order, c.cta),
-    itemsTable(b, items), totals(b, o),
+    off ? box(`<div style="text-align:center;">${pay ? `<div style="font-size:14px;color:${MUTED};"><span style="text-decoration:line-through;">${total}</span></div><div style="font-size:30px;font-weight:700;line-height:1.3;color:${b.primaryDark};">${pay}</div>` : `<div style="font-size:30px;font-weight:700;line-height:1.3;color:${b.primaryDark};">${off.percent}% OFF</div>`}
+      <div style="font-size:13px;color:${INK};margin:4px 0 0;">Cupom <strong style="letter-spacing:1px;">${esc(off.code)}</strong>, já aplicado no botão</div><div style="font-size:12px;color:${MUTED};margin:4px 0 0;">Vale uma vez, até ${dayBR(off.endsAt)} às ${timeBR(off.endsAt)}. Não soma com outros descontos.</div></div>`) : '',
+    button(b, go, c.cta),
+    itemsTable(b, items), off ? '' : totals(b, o),
     live ? '' : small('As peças não ficam reservadas depois que o Pix vence: vale o estoque do momento.'),
     wa ? p(`<strong>Ficou com dúvida</strong> de tamanho, entrega ou pagamento? <a href="${esc(wa)}" style="color:${b.primaryDark};font-weight:600;">Fale com a gente no WhatsApp</a>.`, 'font-size:14px;') : '',
     small('<strong>Já pagou?</strong> Pode ignorar este e-mail. A confirmação chega sozinha.'),
@@ -260,7 +274,7 @@ export function pixReminderEmail(b: Brand, step: 'pix_soon' | 'pix_expired' | 'p
   ].join('\n');
   return {
     subject: c.subject, html: layout(b, { title: c.title, preheader: c.pre, body }),
-    text: plain([c.title, `${what} · ${total}`, live && o.paymentData.pixQrCode && `Pix Copia e Cola: ${o.paymentData.pixQrCode}`, `${c.cta}: ${links.order}`, 'Já pagou? Pode ignorar este e-mail.', `Parar lembretes: ${links.stop}`]),
+    text: plain([c.title, `${what} · ${total}`, live && o.paymentData.pixQrCode && `Pix Copia e Cola: ${o.paymentData.pixQrCode}`, off && `Cupom ${off.code}: ${off.percent}% de desconto até ${dayBR(off.endsAt)}, já aplicado no link.`, `${c.cta}: ${go}`, 'Já pagou? Pode ignorar este e-mail.', `Parar lembretes: ${links.stop}`]),
   };
 }
 

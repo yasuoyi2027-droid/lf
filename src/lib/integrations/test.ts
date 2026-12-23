@@ -46,6 +46,7 @@ export async function testIntegration(id: IntegrationDef['id']): Promise<{ ok: b
         const r = await testTracking(id, 'check');
         return { ok: r.ok !== false, message: r.message };
       }
+      case 'telegram': return { ok: true, message: 'Teste em Admin > Integrações > Telegram.' };
       case 'utmify':
         // UTMify has no read-only endpoint, and test orders (isTest) are accepted even with a wrong token.
         return { ok: true, message: 'Token salvo. A UTMify não tem como validar o token sem registrar uma venda: confira na UTMify depois do primeiro pedido (o histórico do pedido mostra cada envio).' };

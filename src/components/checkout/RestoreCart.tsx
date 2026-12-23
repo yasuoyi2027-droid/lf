@@ -5,7 +5,11 @@ import { useEffect, useRef } from 'react';
 import { LoaderCircle, ShoppingBag } from 'lucide-react';
 import { cart, type CartItem } from '@/lib/cart/store';
 
-export function RestoreCart({ items }: { items: CartItem[] }) {
+/** Coupon link of who did not pay: her data (never the CPF) and the coupon, read once by the checkout. */
+export type BackInfo = { code: string; percent: number; from: string; cpfMasked: string | null; contact: { email: string; name: string; phone: string }; address: Record<string, string> };
+export const BACK_KEY = 'lf_back_v1';
+
+export function RestoreCart({ items, back }: { items: CartItem[]; back?: BackInfo }) {
   const router = useRouter();
   const done = useRef(false);
   useEffect(() => {
@@ -14,8 +18,12 @@ export function RestoreCart({ items }: { items: CartItem[] }) {
     // keeps what is already in the cart of this browser and adds the saved products that are missing
     const now = cart.get().items;
     cart.replace([...items, ...now.filter(x => !items.some(i => i.variantId === x.variantId))]);
+    if (back) {
+      cart.setCoupon(back.code);
+      try { sessionStorage.setItem(BACK_KEY, JSON.stringify(back)); } catch { /* she fills it in */ }
+    }
     router.replace('/checkout/');
-  }, [items, router]);
+  }, [items, back, router]);
   if (items.length) return <div className="grid min-h-[50vh] place-items-center text-center"><p className="flex items-center gap-2 text-sm"><LoaderCircle className="size-5 animate-spin" /> Trazendo suas peças de volta…</p></div>;
   return (
     <div className="mx-auto grid min-h-[50vh] max-w-md place-items-center px-5 text-center">

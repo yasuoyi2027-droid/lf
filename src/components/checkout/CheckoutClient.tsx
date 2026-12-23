@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, CircleAlert, LoaderCircle, Lock, MapPin, ShoppingBag, Truck } from 'lucide-react';
+import { ChevronDown, CircleAlert, LoaderCircle, Lock, MapPin, ShoppingBag, Truck, TicketPercent } from 'lucide-react';
 import { cart, useCart, type CartItem } from '@/lib/cart/store';
 import { brl, installments as calcInstallments } from '@/lib/money';
 import {
@@ -20,6 +20,7 @@ import { CouponBox, SummaryItems, SummaryTotalsView, type SummaryTotals } from '
 import { Card, cx, Field, PrimaryButton, SelectField } from './ui';
 import { PixelLoader } from '@/components/store/PixelLoader';
 import { trackEvent } from '@/components/store/pixel';
+import { BACK_KEY, type BackInfo } from './RestoreCart';
 
 /** Personalizar loja → Finalizar compra */
 export type CheckoutTexts = {
@@ -76,10 +77,25 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
   const cepReq = useRef(0);
   const finalizing = useRef(false); // a second click while the first request runs does nothing
   const attemptKey = useRef('');
+  /** she came from the coupon link (/voltar/<token>/): `cpfMasked` = the server already has her CPF */
+  const [back, setBack] = useState<BackInfo | null>(null);
+  const savedCpf = back?.cpfMasked ?? null;
 
   /* ---------- restore / persist customer data (never the CPF) ---------- */
   useEffect(() => {
     setMounted(true);
+    try {
+      const b = JSON.parse(sessionStorage.getItem(BACK_KEY) || 'null') as BackInfo | null;
+      if (b?.from && cart.get().coupon === b.code) {
+        setBack(b);
+        setContact(c => ({ ...c, ...b.contact, cpf: '' }));
+        const a = { ...addr, ...b.address } as Addr;
+        setAddr(a); cepLooked.current = onlyDigits(a.cep);
+        const okContact = CustomerSchema.omit({ cpf: true }).safeParse({ ...b.contact, acceptsMarketing: false }).success && !!b.cpfMasked;
+        setStep(!okContact ? 1 : AddressSchema.safeParse(a).success ? 3 : 2);
+        return;
+      }
+    } catch { /* ignore */ }
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') as { contact?: Partial<Contact>; address?: Partial<Addr> } | null;
       if (s?.contact?.email) setContact(c => ({ ...c, ...s.contact, cpf: '' }));
@@ -199,7 +215,8 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
   const setA = <K extends keyof Addr>(k: K, v: string) => { setAddr(a => ({ ...a, [k]: v })); setErrors(e => ({ ...e, [k]: undefined })); };
 
   function validateContact() {
-    const r = CustomerSchema.safeParse(contact);
+    // the CPF of the unpaid order stays on the server: only a new one typed here is checked
+    const r = (savedCpf && !contact.cpf && method !== 'credit_card' ? CustomerSchema.omit({ cpf: true }) : CustomerSchema).safeParse(contact);
     if (!r.success) { setErrors(issues(r.error)); return false; }
     return true;
   }
@@ -241,13 +258,14 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items: items.map(i => ({ variantId: i.variantId, quantity: i.quantity })), bumps: JSON.parse(bumpsKey), couponCode: coupon,
-          customer: contact, address: addr, shippingId, payment, expectedTotalCents: totalCents, attemptKey: attemptKey.current,
+          customer: contact, fromOrder: back?.from, address: addr, shippingId, payment, expectedTotalCents: totalCents, attemptKey: attemptKey.current,
         }),
       });
       const j = await res.json().catch(() => ({ ok: false, error: 'Erro de conexão. Tente de novo.' }));
       if (j.ok) {
         setSubmitted(true);
         cart.clear();
+        try { sessionStorage.removeItem(BACK_KEY); } catch { /* ignore */ }
         // full page load: ad scripts loaded on the checkout must not keep running on the order page (its URL has a secret token)
         window.location.assign(`/pedido/${j.token}/`);
         return;
@@ -258,6 +276,7 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
         if (j.pricing.warnings?.length) setWarnings(j.pricing.warnings);
         if (!sameLines(cart.get().items, j.pricing.lines)) cart.replace(j.pricing.lines);
       }
+      if (j.code === 'cpf') { setBack(b => (b ? { ...b, cpfMasked: null } : b)); setErrors({ cpf: j.error }); go(1); }
       if (j.code === 'coupon') { cart.setCoupon(null); setCouponError(j.error); }
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Não foi possível finalizar. Tente de novo.');
@@ -374,6 +393,13 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
             ) : null}
           </AnimatePresence>
 
+          {back && pricing?.coupon?.code === back.code && step === 3 ? (
+            <div className="flex items-center gap-3 rounded-2xl bg-primary-dark p-4 text-white">
+              <TicketPercent className="size-7 shrink-0" />
+              <p className="text-sm leading-snug"><strong className="block text-base">{back.percent}% de desconto aplicado</strong>Seus dados já estão aqui. Confira e gere o Pix.</p>
+            </div>
+          ) : null}
+
           {/* 1. Contato */}
           <Card className="scroll-mt-32" >
             <div id="step-1" className="scroll-mt-36" />
@@ -383,7 +409,7 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
                 <Field className="sm:col-span-2" label="E-mail" type="email" autoComplete="email" inputMode="email" value={contact.email} onChange={e => setC('email', e.target.value)} error={errors.email} placeholder="voce@email.com" />
                 <Field className="sm:col-span-2" label="Nome completo" autoComplete="name" value={contact.name} onChange={e => setC('name', e.target.value)} error={errors.name} />
                 <Field label="Celular (WhatsApp)" type="tel" autoComplete="tel-national" inputMode="tel" value={maskPhone(contact.phone)} onChange={e => setC('phone', onlyDigits(e.target.value).slice(0, 11))} error={errors.phone} placeholder="(00) 00000-0000" />
-                <Field label="CPF" inputMode="numeric" autoComplete="off" value={maskCpfInput(contact.cpf)} onChange={e => setC('cpf', onlyDigits(e.target.value).slice(0, 11))} error={errors.cpf} placeholder="000.000.000-00" hint="Necessário para a nota fiscal e o pagamento" />
+                <Field label="CPF" inputMode="numeric" autoComplete="off" value={maskCpfInput(contact.cpf)} onChange={e => setC('cpf', onlyDigits(e.target.value).slice(0, 11))} error={errors.cpf} placeholder={savedCpf ?? '000.000.000-00'} hint={savedCpf ? 'Já temos o seu CPF. Só preencha se quiser trocar.' : 'Necessário para a nota fiscal e o pagamento'} />
                 <label className="flex cursor-pointer items-center gap-2.5 text-sm sm:col-span-2">
                   <input type="checkbox" checked={contact.acceptsMarketing} onChange={e => setC('acceptsMarketing', e.target.checked)} className="size-4 accent-[var(--color-primary-dark)]" />
                   {tx.newsletterLabel}

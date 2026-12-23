@@ -7,6 +7,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { InsufficientStockError, releaseStock, reserveStock, type Executor, type Tx } from '@/lib/checkout/stock';
 import { canRevive, MAX_REVIVALS } from '@/lib/checkout/revive';
+import { dropRecoveryCoupons } from '@/lib/checkout/recovery-coupon';
 import { queueBackInStock } from '@/lib/stock-alerts';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { hasExpiredEmail, stopRecovery } from '@/lib/email/recovery';
@@ -98,6 +99,7 @@ export async function markOrderPaid(orderId: number, actor = 'webhook'): Promise
     await Promise.all([
       stopRecovery(orderId, { sameCustomer: true }).catch(e => console.error('[orders] parar lembretes', orderId, e)),
       sendOrderEmail('approved', orderId),
+      dropRecoveryCoupons(orderId).catch(e => console.error('[orders] cupom de recuperação', orderId, e)),
     ]);
     await sendOrderEmail('admin_new_order', orderId);
     await trackPurchase(changed);

@@ -7,6 +7,7 @@ import { getSettings } from '@/lib/settings';
 import { loadIntegration } from '@/lib/integrations/config';
 import { absoluteUrl, siteUrl } from '@/lib/checkout/site';
 import { contactEmail, type Brand } from './templates';
+import { cleanError, queueAlert } from '@/lib/alerts';
 import { senderOf } from './sender';
 import { onVercel } from '@/lib/env';
 
@@ -44,6 +45,7 @@ export async function sendEmailResult(opts: Mail): Promise<SendResult> {
     });
     if (error) {
       console.error(`[email] falha para ${mask(opts.to)} "${opts.subject}": ${error.message}`);
+      queueAlert({ title: '🟠 Os e-mails não estão saindo', lines: [`O Resend recusou: ${cleanError(error.message)}`], key: 'email', every: 3 * 3600, path: '/admin/integracoes/?abrir=resend' });
       return { id: null, ok: false, error: error.message };
     }
     return { id: data?.id ?? null, ok: true };

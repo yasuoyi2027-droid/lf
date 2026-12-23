@@ -21,6 +21,8 @@ export type OfferSettings = {
   bumps: Bump[];
   upsell: UpsellSettings;
   thanks: { enabled: boolean; percent: number; hours: number; title: string; text: string; mode: 'auto' | 'manual'; productIds: number[] };
+  /** coupon for who made a Pix and did not pay. `when`: from the next-day reminder on, or only in the last one */
+  recovery: { enabled: boolean; percent: number; when: 'day' | 'last' };
 };
 
 export const OFFERS_DEFAULTS: OfferSettings = {
@@ -32,6 +34,7 @@ export const OFFERS_DEFAULTS: OfferSettings = {
   bumps: [],
   upsell: { enabled: false, minutes: 15, title: 'Espera! Oferta só para você', text: 'Leve mais uma peça por um preço especial. Ela vai junto com o seu pedido, sem pagar outro frete.', buttonLabel: 'EU QUERO', declineLabel: 'NÃO QUERO', items: [] },
   thanks: { enabled: false, percent: 10, hours: 48, title: 'Um presente para você', text: 'Use este cupom na sua próxima compra. Ele é só seu e vale por pouco tempo.', mode: 'auto', productIds: [] },
+  recovery: { enabled: true, percent: 30, when: 'day' },
 };
 
 export type AssistantItem = { q: string; a: string; /** extra words customers use, separated by comma */ keywords: string; linkLabel: string; linkUrl: string; featured: boolean };

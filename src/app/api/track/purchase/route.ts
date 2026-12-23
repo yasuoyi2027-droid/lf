@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { googleUserData, sha256hex, tiktokUserHashes } from '@/lib/tracking/hash';
-import { orderTrackData } from '@/lib/tracking';
+import { isRecoveryCode } from '@/lib/checkout/revive';
+import { alreadySent, orderTrackData } from '@/lib/tracking';
 import { loadTrackingConfig } from '@/lib/tracking/config';
 import { purchaseEventId, purchasePlatforms } from '@/lib/tracking/types';
 
@@ -15,10 +16,14 @@ export async function GET(req: Request) {
   if (!o || !platforms.length) return Response.json({ ok: false }, { headers: { 'Cache-Control': 'no-store' } });
   // only recent purchases: an old order page reopened weeks later must not count again in the browser
   if (Date.now() - (o.paidAt ?? o.createdAt).getTime() > 7 * 86400_000) return Response.json({ ok: false, old: true }, { headers: { 'Cache-Control': 'no-store' } });
+  // bought again with the coupon for who did not pay: Meta and TikTok already counted the first Pix
+  const before = isRecoveryCode(o.couponCode) ? await alreadySent(o, true) : new Set();
+  const left = platforms.filter(p => !before.has(p));
+  if (!left.length) return Response.json({ ok: false }, { headers: { 'Cache-Control': 'no-store' } });
   const { data, customer } = await orderTrackData(o);
   const tt = tiktokUserHashes(customer);
   return Response.json({
-    ok: true, eventId: purchaseEventId(o.number), platforms, data,
+    ok: true, eventId: purchaseEventId(o.number), platforms: left, data,
     user: {
       tiktok: { email: tt.email, phone_number: tt.phone, external_id: tt.external_id },
       google: googleUserData(customer),

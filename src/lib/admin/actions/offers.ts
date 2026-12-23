@@ -82,9 +82,10 @@ const parts = {
     items: z.array(z.object({ id: z.string().regex(/^[a-z0-9]{4,20}$/), enabled: z.boolean(), productId: id, priceCents: z.number().int().min(100, 'O preço da oferta precisa ser de pelo menos R$ 1,00.').max(100_000_00) })).max(6, 'O máximo é 6 produtos.'),
   }),
   thanks: z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(90, 'O desconto pode ser de até 90%.'), hours: z.number().int().min(1).max(24 * 60), title: text(80), text: text(240), mode: z.enum(['auto', 'manual']), productIds: ids }),
+  recovery: z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(90, 'O desconto pode ser de até 90%.'), when: z.enum(['day', 'last']) }),
 };
 export type OfferPart = keyof typeof parts;
-type PartValue = { rules: Pick<OfferSettings, 'stack' | 'couponInCart' | 'confetti'>; bar: OfferSettings['bar']; recs: OfferSettings['recs']; bumps: OfferSettings['bumps']; upsell: OfferSettings['upsell']; thanks: OfferSettings['thanks'] };
+type PartValue = { rules: Pick<OfferSettings, 'stack' | 'couponInCart' | 'confetti'>; bar: OfferSettings['bar']; recs: OfferSettings['recs']; bumps: OfferSettings['bumps']; upsell: OfferSettings['upsell']; thanks: OfferSettings['thanks']; recovery: OfferSettings['recovery'] };
 
 export async function saveOfferPartAction<K extends OfferPart>(part: K, value: PartValue[K]) {
   return adminAction(async () => {

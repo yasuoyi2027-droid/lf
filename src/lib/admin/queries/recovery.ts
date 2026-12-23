@@ -5,7 +5,9 @@ import { db, schema } from '@/lib/db';
 import { ABANDON_MINUTES, cartUrl } from '@/lib/carts';
 import { variantLabel } from '@/lib/colors';
 import { orderUrl, siteUrl } from '@/lib/checkout/site';
-import { REVIVE_DAYS } from '@/lib/checkout/revive';
+import { RECOVERY_CODE_SQL, REVIVE_DAYS } from '@/lib/checkout/revive';
+import { comeBackUrl } from '@/lib/checkout/recovery-coupon';
+import { getSettings } from '@/lib/settings';
 import type { SavedCartItem } from '@/lib/db/schema';
 
 export const CARTS_PAGE = 25;
@@ -58,17 +60,19 @@ const pixWaiting = sql`o.payment_method = 'pix' and o.paid_at is null and o.pare
   and not exists (select 1 from orders p where lower(p.email) = lower(o.email) and p.id <> o.id and (p.created_at > o.created_at or p.paid_at > o.created_at))
   and not exists (select 1 from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'archived')`;
 /** Paid after a reminder left, after someone called her or after she reopened the order. */
-const pixRecovered = sql`o.payment_method = 'pix' and o.paid_at is not null and o.parent_order_id is null and exists (select 1 from order_events x where x.order_id = o.id and (
+const pixRecovered = sql`o.payment_method = 'pix' and o.paid_at is not null and o.parent_order_id is null and (o.coupon_code ~ ${RECOVERY_CODE_SQL} or exists (select 1 from order_events x where x.order_id = o.id and (
   (x.type = 'recovery' and x.data->>'kind' in ('contact', 'revived') and x.created_at < o.paid_at)
-  or (x.type = 'email' and x.data->>'kind' = 'recovery' and (x.data->'mails'->0->>'at')::timestamptz < o.paid_at)))`;
+  or (x.type = 'email' and x.data->>'kind' = 'recovery' and (x.data->'mails'->0->>'at')::timestamptz < o.paid_at))))`;
 
 type PixRaw = {
   id: number; number: number; name: string; email: string; phone: string | null; public_token: string; total_cents: number; status: string; created_at: string; expires_at: string | null; source: string | null;
   contacted_at: string | null; revived: boolean; off: boolean; sent: number; next_at: string | null; paid_at: string | null; items: SavedCartItem[];
+  used_coupon: boolean; coupon_percent: number | null; coupon_live: boolean; bought_with_coupon: boolean;
 };
 export async function listUnpaidPix(sp: Record<string, string | undefined>, recovered = false) {
   const page = Math.max(1, Math.trunc(Number(sp.page)) || 1);
   const base = recovered ? pixRecovered : pixWaiting;
+  const { recovery } = (await getSettings()).offers;
   const q = sp.q?.trim(), digits = q?.replace(/\D/g, '') ?? '';
   const search = q ? sql`and (o.name ilike ${esc(q)} or o.email ilike ${esc(q)} or o.number::text = ${digits || '-'} ${digits.length >= 4 ? sql`or o.phone ilike ${esc(digits)}` : sql``})` : sql``;
   const [rows, [total]] = await Promise.all([
@@ -81,6 +85,10 @@ export async function listUnpaidPix(sp: Record<string, string | undefined>, reco
           and (m->>'at')::timestamptz < least(now(), coalesce((x.data->>'stopped')::timestamptz, now()))) as sent,
         (select min((m->>'at')::timestamptz) from order_events x, jsonb_array_elements(x.data->'mails') m where x.order_id = o.id and x.type = 'email' and x.data->>'kind' = 'recovery'
           and x.data->>'stopped' is null and (m->>'at')::timestamptz > now()) as next_at,
+        coalesce(o.coupon_code ~ ${RECOVERY_CODE_SQL}, false) as used_coupon,
+        (select c.value from coupons c where c.order_id = o.id and c.code ~ ${RECOVERY_CODE_SQL}) as coupon_percent,
+        exists (select 1 from coupons c where c.order_id = o.id and c.code ~ ${RECOVERY_CODE_SQL} and c.starts_at < now() and c.ends_at > now() and c.used_count = 0) as coupon_live,
+        exists (select 1 from orders p where lower(p.email) = lower(o.email) and p.id <> o.id and p.paid_at > now() - interval '60 days' and p.coupon_code ~ ${RECOVERY_CODE_SQL}) as bought_with_coupon,
         (select coalesce(json_agg(json_build_object('variantId', i.id, 'title', i.title, 'quantity', i.quantity, 'imageUrl', i.image_url, 'variantTitle', i.variant_title) order by i.id), '[]'::json) from order_items i where i.order_id = o.id) as items
       from orders o where ${base} ${search} order by ${recovered ? sql`o.paid_at` : sql`o.created_at`} desc limit ${CARTS_PAGE} offset ${(page - 1) * CARTS_PAGE}`),
     db.execute<{ n: number }>(sql`select count(*)::int as n from orders o where ${base} ${search}`),
@@ -90,8 +98,12 @@ export async function listUnpaidPix(sp: Record<string, string | undefined>, reco
     page, total: Number(total?.n ?? 0),
     rows: [...rows].map(r => ({
       id: Number(r.id), number: Number(r.number), name: r.name, email: r.email, phone: r.phone, link: orderUrl(r.public_token), totalCents: Number(r.total_cents),
-      waiting: r.status === 'pending', createdAt: iso(r.created_at)!, expiresAt: iso(r.expires_at), source: r.source, contactedAt: iso(r.contacted_at), revived: r.revived, off: r.off,
+      waiting: r.status === 'pending' && (!r.expires_at || new Date(r.expires_at).getTime() > Date.now()), createdAt: iso(r.created_at)!, expiresAt: iso(r.expires_at), source: r.source, contactedAt: iso(r.contacted_at), revived: r.revived, off: r.off,
       sent: Number(r.sent), nextAt: iso(r.next_at), paidAt: iso(r.paid_at), items: r.items,
+      usedCoupon: r.used_coupon, couponLive: r.coupon_live,
+      /** % she can get now by WhatsApp. Never while the Pix still works, nor twice. */
+      coupon: recovery.enabled && !r.paid_at && !r.used_coupon && !r.bought_with_coupon && r.expires_at && new Date(r.expires_at).getTime() < Date.now() ? Number(r.coupon_percent ?? recovery.percent) : null,
+      couponLink: comeBackUrl(r.public_token),
     })),
   };
 }

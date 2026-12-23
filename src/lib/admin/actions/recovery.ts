@@ -2,6 +2,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '@/lib/db';
+import { recoveryOffer } from '@/lib/checkout/recovery-coupon';
 import { stopRecovery } from '@/lib/email/recovery';
 import { adminAction, fail } from '../action';
 
@@ -18,6 +19,15 @@ export async function markPixContactedAction(orderId: number) {
   return adminAction(async user => {
     await db.insert(schema.orderEvents).values({ orderId: id.parse(orderId), type: 'recovery', actor: user.email, message: 'Chamou a cliente no WhatsApp para terminar o pagamento', data: { kind: 'contact' } });
   });
+}
+
+/** WhatsApp button with the discount: the coupon of this order starts to count now (at least 48 h to use it). */
+export async function sendPixCouponAction(orderId: number) {
+  return adminAction(async user => {
+    const offer = await recoveryOffer(id.parse(orderId), { minHours: 48 });
+    if (!offer) fail('Esta cliente não pode usar o cupom: ela já tem um desconto maior ou já comprou com um cupom destes. Mande a mensagem sem desconto.');
+    await db.insert(schema.orderEvents).values({ orderId, type: 'recovery', actor: user.email, message: `Chamou a cliente no WhatsApp com o cupom ${offer.code} (${offer.percent}%)`, data: { kind: 'contact', coupon: offer.code } });
+  }, { message: 'Cupom valendo! A mensagem está pronta no WhatsApp.' });
 }
 
 /** Takes the order off the recovery list and stops its reminders. */

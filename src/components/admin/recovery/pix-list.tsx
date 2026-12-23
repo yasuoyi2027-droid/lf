@@ -1,8 +1,8 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Archive, BellRing, Eye, Link2, MessageCircle, RefreshCw } from 'lucide-react';
-import { archivePixAction, markPixContactedAction } from '@/lib/admin/actions/recovery';
+import { Archive, BellRing, Eye, Link2, MessageCircle, RefreshCw, TicketPercent } from 'lucide-react';
+import { archivePixAction, markPixContactedAction, sendPixCouponAction } from '@/lib/admin/actions/recovery';
 import type { PixRow } from '@/lib/admin/queries/recovery';
 import { fmtRelative } from '@/lib/admin/format';
 import { tidyTitle } from '@/lib/colors';
@@ -12,10 +12,11 @@ import { useRunAction } from '../ui/controls';
 import { useConfirm, useToast } from '../ui/feedback';
 import { fmtPhone, waLink } from './carts-list';
 
-function message(r: PixRow, store: string) {
+function message(r: PixRow, store: string, percent?: number) {
   const first = r.name.split(' ')[0];
   const more = r.items.length - 1;
   const what = `${tidyTitle(r.items[0]?.title ?? 'pedido')}${more > 0 ? ` e mais ${more} ${more === 1 ? 'peça' : 'peças'}` : ''}`;
+  if (percent) return `Oi, ${first}! Aqui é da ${store} 😊\nSeu pedido (${what}) ficou sem pagamento e consegui *${percent}% de desconto* para você fechar.\n\nÉ só tocar aqui, já abre com os seus dados e o cupom aplicado: ${r.couponLink}\n\nVale uma vez e por poucos dias. Qualquer dúvida me chama!`;
   return `Oi, ${first}! Aqui é da ${store} 😊\nVi que você gerou o Pix do seu pedido (${what}) e ele ainda não foi pago. Posso te ajudar com tamanho, entrega ou pagamento?\n\nSeu pedido está salvo aqui, é só tocar para pagar: ${r.link}`;
 }
 
@@ -54,15 +55,21 @@ function PixItem({ r, storeName }: { r: PixRow; storeName: string }) {
               {r.contactedAt && <Badge tone="teal">Você chamou {fmtRelative(r.contactedAt)}</Badge>}
               {r.sent > 0 && <Badge tone="blue">{r.sent} {r.sent === 1 ? 'lembrete enviado' : 'lembretes enviados'}</Badge>}
               {r.revived && <Badge tone="purple">Gerou outro Pix</Badge>}
+              {r.usedCoupon && <Badge tone="orange">{r.paidAt ? 'Comprou com o cupom' : 'Usou o cupom'}</Badge>}
+              {r.couponLive && !r.paidAt && <Badge tone="orange">Cupom valendo</Badge>}
               {r.off && !r.paidAt && <Badge>Não quer lembretes</Badge>}
             </div>
           </div>
         </div>
         <p className="hidden w-24 shrink-0 text-right text-sm font-semibold tabular-nums text-gray-900 md:block">{value}</p>
-        <div className="flex items-center gap-1.5 md:shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 md:shrink-0 md:flex-nowrap">
           {r.phone && !r.paidAt && (
             <a href={waLink(r.phone, message(r, storeName))} target="_blank" rel="noreferrer" onClick={() => run(() => markPixContactedAction(r.id), { success: false })}
               className={cx(btn(r.contactedAt ? 'secondary' : 'primary', 'sm'), 'flex-1 md:flex-none')}><MessageCircle className="h-4 w-4" /> {r.contactedAt ? 'Chamar de novo' : 'Chamar no WhatsApp'}</a>
+          )}
+          {r.phone && r.coupon && (
+            <a href={waLink(r.phone, message(r, storeName, r.coupon))} target="_blank" rel="noreferrer" onClick={() => run(() => sendPixCouponAction(r.id))}
+              className={cx(btn('secondary', 'sm'), 'flex-1 md:flex-none')} title="Chamar no WhatsApp com o cupom"><TicketPercent className="h-4 w-4" /> Dar {r.coupon}%</a>
           )}
           <Link href={`/admin/pedidos/${r.id}/`} className={btn(r.paidAt ? 'secondary' : 'ghost', r.paidAt ? 'sm' : 'icon')} title="Ver pedido" aria-label="Ver pedido"><Eye className="h-4 w-4" />{r.paidAt && ' Ver pedido'}</Link>
           {!r.paidAt && <>

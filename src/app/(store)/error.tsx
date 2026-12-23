@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { reportError } from '@/components/store/report-error';
 
 export default function StoreError({ error, retry }: { error: unknown; retry: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => { console.error(error); reportError(error); }, [error]);
   return (
     <div className="nf">
       <div className="big" style={{ fontSize: 64 }}>Ops!</div>

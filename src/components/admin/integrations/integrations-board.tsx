@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'motion/react';
 import {
   ArrowRight, CircleAlert, CircleCheck, CircleDashed, CircleOff, CreditCard, ExternalLink, Eye, EyeOff, Info, Mail, Megaphone, PlugZap, QrCode, Receipt, Save, ShieldCheck, Trash2, Truck, Cloud,
+  BellRing,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -16,7 +17,7 @@ import { Drawer, useConfirm } from '../ui/feedback';
 import { CopyField } from '../settings/copy-field';
 import { fmtRelative } from '@/lib/admin/format';
 
-const CAT_ICON: Record<IntegrationCategory, LucideIcon> = { pagamentos: CreditCard, frete: Truck, email: Mail, marketing: Megaphone, armazenamento: Cloud };
+const CAT_ICON: Record<IntegrationCategory, LucideIcon> = { pagamentos: CreditCard, frete: Truck, email: Mail, marketing: Megaphone, armazenamento: Cloud, avisos: BellRing };
 const STATUS: Record<IntegrationStatus, { label: string; tone: 'green' | 'gray' | 'red' | 'yellow'; icon: LucideIcon }> = {
   connected: { label: 'Conectado', tone: 'green', icon: CircleCheck },
   off: { label: 'Desligado', tone: 'yellow', icon: CircleOff },

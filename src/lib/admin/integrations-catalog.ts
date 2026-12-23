@@ -4,7 +4,7 @@
 // (brand tile, step-by-step help, category). 'blob' (image uploads) is admin-only, so it is defined here.
 import { INTEGRATION_FIELDS, type IntegrationDef as SharedDef } from '@/lib/integrations/catalog';
 
-export type IntegrationCategory = 'pagamentos' | 'frete' | 'email' | 'marketing' | 'armazenamento';
+export type IntegrationCategory = 'pagamentos' | 'frete' | 'email' | 'marketing' | 'armazenamento' | 'avisos';
 export type PayMethod = 'pix' | 'credit_card' | 'boleto';
 
 export type IntegrationField = {
@@ -42,6 +42,7 @@ export const CATEGORY_LABEL: Record<IntegrationCategory, { title: string; descri
   frete: { title: 'Frete', description: 'Cálculo de frete no checkout e compra de etiquetas.' },
   email: { title: 'E-mail', description: 'Envio dos e-mails de pedido (confirmação, envio, etc.).' },
   marketing: { title: 'Rastreamento de vendas', description: 'Envia cada venda com a origem (UTM) para você ver o resultado dos anúncios.' },
+  avisos: { title: 'Avisos para você', description: 'Mensagem no seu celular quando alguma coisa der errado ou alguém tentar entrar no painel.' },
   armazenamento: { title: 'Armazenamento', description: 'Onde ficam as fotos que você envia pelo painel.' },
 };
 
@@ -121,6 +122,17 @@ export const INTEGRATIONS: IntegrationDef[] = [
       'Clique no seu nome → Configurações → Permissões de acesso (Tokens).',
       'Clique em "Novo token", marque cotação, carrinho, compra, geração, impressão, rastreio e leitura de usuário, e copie o token.',
       'Coloque saldo na carteira do Melhor Envio para conseguir comprar etiquetas.',
+    ],
+  }),
+  fromShared('telegram', {
+    category: 'avisos', tagline: 'Pix que falhou, erro na loja e tentativa de entrar no painel.',
+    brand: { bg: '#229ED9', fg: '#ffffff', mark: 'TG' },
+    docsUrl: 'https://t.me/BotFather', docsLabel: 'Abrir o BotFather',
+    steps: [
+      'No Telegram, abra o @BotFather (o que tem o selo azul) e mande /newbot.',
+      'Escolha um nome (ex.: Avisos Zalie) e um usuário que termine em "bot". Ele responde com o token: copie.',
+      'Abra a conversa com o seu bot novo e mande "oi". Sem isso ele não pode falar com você.',
+      'Cole o token aqui e salve. Chega uma mensagem de teste no seu Telegram na hora.',
     ],
   }),
   fromShared('resend', {
