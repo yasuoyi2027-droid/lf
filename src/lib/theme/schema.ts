@@ -476,7 +476,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
       { key: 'pendingText', kind: 'textarea', label: 'Texto esperando o pagamento', maxLength: 200 },
       { key: 'showHelp', kind: 'toggle', label: 'Botão de ajuda no WhatsApp' },
       { key: 'helpLabel', kind: 'text', label: 'Texto do botão de ajuda', maxLength: 60, when: s => s.showHelp === true },
-      { key: 'continueLabel', kind: 'text', label: 'Texto do link para voltar à loja', maxLength: 40 },
+      { key: 'continueLabel', kind: 'text', label: 'Texto do link para voltar à loja (aparece depois de pago)', maxLength: 40 },
     ],
     defaults: {
       paidTitle: 'Obrigada, {nome}! 🎉', paidText: 'Enviamos os detalhes para {email}.', approvedText: 'Já estamos separando seu pedido com carinho.',

@@ -204,7 +204,9 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
   const wa = order.whatsapp ? `https://wa.me/${order.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Preciso de ajuda com o pedido #${order.number}.`)}` : null;
   const rejected = pending && (live.paymentStatus === 'rejected' || live.paymentStatus === 'cancelled');
   const noPayment = pending && order.paymentMethod !== 'credit_card' && !order.payment.pixQrCode && !order.payment.boletoUrl;
-  const canRetry = pending && live.paymentStatus !== 'in_process' && order.retry.methods.length > 0;
+  // a Pix still valid is the only thing on the screen: nothing next to it to take the customer away from paying
+  const livePix = order.paymentMethod === 'pix' && !!order.payment.pixQrCode && !rejected && !pixExpired;
+  const canRetry = pending && !livePix && live.paymentStatus !== 'in_process' && order.retry.methods.length > 0;
   const mmss = pixLeft != null ? `${String(Math.floor(pixLeft / 60000)).padStart(2, '0')}:${String(Math.floor((pixLeft % 60000) / 1000)).padStart(2, '0')}` : '';
 
   // just paid: the server is preparing the next page, so the thank-you page does not flash before the offer
@@ -389,7 +391,7 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
           </a>
         ) : null}
         {order.canExchange && (live.status === 'shipped' || live.status === 'delivered') ? <Link href={`/trocar/${order.token}/`} className="flex h-12 items-center rounded-full border-2 border-primary-dark px-6 text-sm font-bold text-primary-dark">Trocar ou devolver</Link> : null}
-        <Link href="/" className="text-sm font-semibold text-primary-dark underline underline-offset-4">{order.texts.continueLabel}</Link>
+        {pending ? null : <Link href="/" className="text-sm font-semibold text-primary-dark underline underline-offset-4">{order.texts.continueLabel}</Link>}
       </div>
     </div>
   );
