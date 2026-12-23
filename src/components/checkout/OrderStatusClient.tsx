@@ -398,7 +398,7 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
       {bottom ? <div className="grid gap-3">{bottom}</div> : null}
 
       <div className="flex flex-col items-center gap-3 pt-2 sm:flex-row sm:justify-center">
-        {wa && order.texts.showHelp ? (
+        {wa && order.texts.showHelp && !(pending && order.paymentMethod === 'pix') ? (
           <a href={wa} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-2 rounded-full bg-[#25d366] px-6 text-sm font-bold text-white shadow-sm">
             <MessageCircle className="size-5" />{order.texts.helpLabel}
           </a>
