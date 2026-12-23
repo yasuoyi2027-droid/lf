@@ -1,10 +1,11 @@
 import 'server-only';
 // Reading/writing the ThemeDoc (settings 'theme.draft', 'theme.published', 'theme.history') and the per-request theme for the store.
 import { cache } from 'react';
-import { draftMode } from 'next/headers';
+import { cookies } from 'next/headers';
 import { eq, inArray } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { getAdmin } from '@/lib/auth';
+import { PREVIEW_COOKIE } from '@/lib/admin-host';
 import { getSettings, saveSetting } from '@/lib/settings';
 import { buildThemeFromLegacy } from './legacy';
 import { normalizeDoc, type Section, type ThemeDoc } from './schema';
@@ -79,12 +80,12 @@ export async function syncLegacySettings(doc: ThemeDoc) {
 }
 
 /**
- * The theme for this request. Visitors always get the published theme; the draft is only used when Draft Mode
- * is on AND the request carries a valid admin session (the editor preview / "Visualizar").
+ * The theme for this request. Visitors always get the published theme; the draft is only used when the preview
+ * cookie is there AND the request carries a valid admin session (the editor preview / "Visualizar").
  */
 export const getStoreTheme = cache(async (): Promise<{ doc: ThemeDoc; preview: boolean }> => {
-  const { isEnabled } = await draftMode();
-  const preview = isEnabled && ((await getAdmin())?.role ?? 'support') !== 'support';
+  const asked = (await cookies()).get(PREVIEW_COOKIE)?.value === '1';
+  const preview = asked && ((await getAdmin())?.role ?? 'support') !== 'support';
   const doc = (preview ? await readDoc('draft') : null) ?? (await readPublished());
   return { doc, preview };
 });

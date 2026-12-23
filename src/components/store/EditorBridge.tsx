@@ -1,6 +1,6 @@
 'use client';
 // Tiny bridge between the store (in the theme editor's iframe) and the editor. Only rendered in preview mode
-// (Draft Mode + admin session). It outlines sections on hover, reports clicks, scrolls to the selected section and
+// (preview cookie + admin session). It outlines sections on hover, reports clicks, scrolls to the selected section and
 // refreshes the page when the draft changes. Outside the iframe ("Visualizar") it only shows a small preview badge.
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -47,11 +47,18 @@ export function EditorBridge() {
 
   useEffect(() => { setInFrame(window.parent !== window); }, []);
 
-  // tell the editor which page is showing (initial load and every navigation)
+  // tell the editor which page is showing (initial load, every navigation, and whenever the editor asks: when this
+  // page opens before the editor is listening, the first message is lost)
   useEffect(() => {
     if (!inFrame) return;
-    const sections = [...document.querySelectorAll<HTMLElement>('[data-section-id]')].map(e => e.dataset.sectionId);
-    window.parent.postMessage({ lf: 'preview', type: 'ready', path: location.pathname + location.search, sections }, location.origin);
+    const ready = () => {
+      const sections = [...document.querySelectorAll<HTMLElement>('[data-section-id]')].map(e => e.dataset.sectionId);
+      window.parent.postMessage({ lf: 'preview', type: 'ready', path: location.pathname + location.search, sections }, location.origin);
+    };
+    const onHello = (e: MessageEvent<Msg>) => { if (e.origin === location.origin && e.data?.lf === 'editor' && e.data.type === 'hello') ready(); };
+    addEventListener('message', onHello);
+    ready();
+    return () => removeEventListener('message', onHello);
   }, [inFrame, pathname]);
 
   useEffect(() => {

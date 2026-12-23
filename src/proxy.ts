@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ipBlock, isProbe, isSearchBot, shield, type Kind } from '@/lib/shield';
 import { hiddenFromSearch } from '@/lib/search-visibility';
-import { adminCookieName, adminHost, hostOnly, storeHost } from '@/lib/admin-host';
+import { PREVIEW_COOKIE, adminCookieName, adminHost, hostOnly, storeHost } from '@/lib/admin-host';
 
 // 0) Shield: refuses floods, robots looking for holes and oversized bodies before anything reaches the database.
 // 1) Admin on its own host (ADMIN_HOST): /admin is 404 on the store host; the admin host only serves /admin (+ the
-//    editor preview of store pages, which needs the admin session AND the Draft Mode cookie, both host-only).
+//    editor preview of store pages, which needs the admin session AND the preview cookie, both host-only).
 // 2) Cheap gate for /admin: no session cookie -> login page (?next= keeps where the person was going).
 //    The real check (DB session + 2FA) happens in requireAdmin().
 // 3) Content-Security-Policy with a fresh nonce per page request (no 'unsafe-inline' scripts).
@@ -80,8 +80,8 @@ export async function proxy(req: NextRequest) {
       // the admin (pages, actions, its API) does not exist on the store host
       if (isAdminPath || pathname.startsWith('/api/admin')) return notFound();
     } else if (!isAdminPath && !isApi) {
-      // editor preview: store pages are served here only with the admin session + Draft Mode cookies (both host-only)
-      const preview = hasAdminCookie && !!req.cookies.get('__prerender_bypass');
+      // editor preview: store pages are served here only with the admin session + preview cookies (both host-only)
+      const preview = hasAdminCookie && !!req.cookies.get(PREVIEW_COOKIE);
       if (!preview) {
         const sHost = storeHost();
         const url = sHost ? new URL(pathname + req.nextUrl.search, `https://${sHost}`) : new URL('/admin/', req.url);

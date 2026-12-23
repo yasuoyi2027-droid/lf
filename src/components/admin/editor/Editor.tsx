@@ -107,6 +107,29 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
     frame.current?.contentWindow?.postMessage({ lf: 'editor', ...m }, location.origin);
   }, []);
 
+  // Ask until the preview answers. If it never does, say why and offer a way out instead of spinning forever.
+  const [frameError, setFrameError] = useState<{ text: string; detail: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (frameReady) return;
+    const hello = setInterval(() => post({ type: 'hello' }), 400);
+    post({ type: 'hello' });
+    const late = setTimeout(() => {
+      let path = 'bloqueada', state = '', login = false;
+      try {
+        const w = frame.current?.contentWindow;
+        path = w?.location.pathname ?? 'sem página'; state = w?.document.readyState ?? '';
+        login = path.startsWith('/admin/login');
+      } catch { /* the browser put its own error page there */ }
+      setFrameError({ text: login ? 'Sua entrada no painel venceu. Entre de novo para editar a loja.' : 'A loja está demorando para aparecer aqui.', detail: `${path} ${state}`.trim() });
+    }, 20_000);
+    return () => { clearInterval(hello); clearTimeout(late); };
+  }, [frameReady, attempt, post]);
+  const retryFrame = () => {
+    setFrameError(null); setAttempt(n => n + 1);
+    if (frame.current) frame.current.src = `/admin/editor/preview/?path=${encodeURIComponent(pathOf(pageRef.current))}`;
+  };
+
   const go = useCallback((v: View, opts?: { scroll?: boolean }) => {
     setViewState(prev => { setDir(depth(v) >= depth(prev) ? 1 : -1); return v; });
     const id = previewId(v);
@@ -120,7 +143,7 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
       if (e.origin !== location.origin || e.data?.lf !== 'preview') return;
       const d = e.data as { type: string; id?: string | null; path?: string };
       if (d.type === 'ready') {
-        setFrameReady(true);
+        setFrameReady(true); setFrameError(null);
         framePath.current = d.path || '/';
         if (pageRef.current.kind === 'cart') post({ type: 'cart', open: true });
       } else if (d.type === 'hover') {
@@ -216,11 +239,11 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
 
   // first visit: short guided tour
   useEffect(() => {
-    if (!wide) return;
+    if (!wide || !frameReady) return;
     try { if (localStorage.getItem('lf-editor-tour')) return; } catch { return; }
     const t = setTimeout(() => setTour(true), 900);
     return () => clearTimeout(t);
-  }, [wide]);
+  }, [wide, frameReady]);
   const endTour = () => { setTour(false); try { localStorage.setItem('lf-editor-tour', '1'); } catch {} };
 
   /* ---------- actions ---------- */
@@ -417,10 +440,20 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
               <AnimatePresence>
                 {!frameReady && (
                   <motion.div exit={{ opacity: 0 }} className="absolute inset-0 grid place-items-center bg-white">
-                    <div className="text-center">
-                      <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-[#7a2e3f]" />
-                      <p className="mt-3 text-[14px] font-semibold text-gray-600">Abrindo sua loja…</p>
-                    </div>
+                    {frameError ? (
+                      <div className="max-w-xs px-6 text-center">
+                        <CloudAlert className="mx-auto h-8 w-8 text-[#7a2e3f]" />
+                        <p className="mt-3 text-[15px] font-semibold text-gray-800">{frameError.text}</p>
+                        <button type="button" onClick={() => (frameError.detail.startsWith('/admin/login') ? location.reload() : retryFrame())} className="mt-4 h-11 rounded-xl bg-[#5a1f2d] px-6 text-[14px] font-bold text-white">
+                          {frameError.detail.startsWith('/admin/login') ? 'Entrar de novo' : 'Tentar de novo'}</button>
+                        <p className="mt-3 text-[11px] text-gray-400">Detalhe: {frameError.detail}</p>
+                      </div>
+                    ) : (
+                      <div className="text-center">
+                        <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-[#7a2e3f]" />
+                        <p className="mt-3 text-[14px] font-semibold text-gray-600">Abrindo sua loja…</p>
+                      </div>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

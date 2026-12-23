@@ -7,6 +7,12 @@ const clean = (h: string | undefined) => (h || '').trim().toLowerCase().replace(
 export const adminHost = () => clean(process.env.ADMIN_HOST);
 export const storeHost = () => clean(process.env.STORE_HOST) || clean(process.env.NEXT_PUBLIC_SITE_URL);
 
+/**
+ * Marks the editor preview (set by /admin/editor/preview/). Alone it shows nothing: the draft also needs a valid admin session.
+ * Our own cookie instead of Next's Draft Mode, which only matters for cached pages (these never are) and depends on the hosting.
+ */
+export const PREVIEW_COOKIE = 'lf_preview';
+
 /** Host header without the port, lower-case. */
 export const hostOnly = (h: string | null | undefined) => (h || '').trim().toLowerCase().replace(/:\d+$/, '');
 
