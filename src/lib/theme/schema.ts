@@ -9,12 +9,27 @@ export type Settings = Record<string, unknown>;
 export type Block = { id: string; settings: Settings };
 export type Section = { id: string; type: SectionType; visible: boolean; settings: Settings; blocks: Block[] };
 
+export type AnnPhrase = { id: string; text: string; link: string };
+export const ANN_ANIMATIONS = [
+  { value: 'none', label: 'Parada' }, { value: 'fade', label: 'Aparecer' }, { value: 'up', label: 'Subir' }, { value: 'side', label: 'De lado' },
+  { value: 'zoom', label: 'Crescer' }, { value: 'flip', label: 'Girar' }, { value: 'type', label: 'Digitando' }, { value: 'marquee', label: 'Letreiro' },
+] as const;
+export const ANN_EFFECTS = [{ value: 'none', label: 'Nenhum' }, { value: 'shine', label: 'Brilho' }, { value: 'pulse', label: 'Pulsar' }, { value: 'flow', label: 'Fundo vivo' }] as const;
+export const ANN_SEPARATORS = { dot: '•', star: '✦', heart: '♥', bar: '|' } as const;
+export const ANN_MAX = 10;
+export type Announcement = {
+  enabled: boolean; items: AnnPhrase[]; bg: string; /** second color: turns the background into a gradient ('' = one color) */ bg2: string; color: string; showInstagram: boolean;
+  animation: (typeof ANN_ANIMATIONS)[number]['value']; effect: (typeof ANN_EFFECTS)[number]['value'];
+  /** how long each phrase stays */ seconds: number; /** ticker */ speed: 'slow' | 'normal' | 'fast'; separator: keyof typeof ANN_SEPARATORS;
+  size: 's' | 'm' | 'l'; uppercase: boolean; arrows: boolean; /** stays on screen when the page scrolls */ sticky: boolean;
+};
+
 export type ThemeGlobal = {
   logoUrl: string;
   faviconUrl: string;
   colors: { primary: string; primaryDark: string; background: string; accentPink: string };
   font: string;
-  announcement: { enabled: boolean; text: string; link: string; bg: string; color: string; showInstagram: boolean };
+  announcement: Announcement;
   header: { menu: MenuItem[] };
   footer: {
     menuTitle: string; menu: MenuItem[]; showContact: boolean; contactTitle: string; socialTitle: string; text: string;
@@ -521,7 +536,10 @@ export const DEFAULT_GLOBAL: ThemeGlobal = {
   faviconUrl: '/brand/zalie-favicon.png',
   colors: { primary: '#7a2e3f', primaryDark: '#5a1f2d', background: '#faf5f1', accentPink: '#e8b4b8' },
   font: 'Montserrat',
-  announcement: { enabled: true, text: '', link: '', bg: '#2e1218', color: '#ffffff', showInstagram: true },
+  announcement: {
+    enabled: true, items: [], bg: '#2e1218', bg2: '', color: '#ffffff', showInstagram: true, animation: 'none', effect: 'none', seconds: 4, speed: 'normal', separator: 'dot',
+    size: 'm', uppercase: false, arrows: false, sticky: false,
+  },
   header: { menu: [] },
   footer: { menuTitle: 'Departamentos', menu: [], showContact: true, contactTitle: 'Entre em contato', socialTitle: 'Permaneça conectado', text: '', showPayments: true, legalText: '' },
   social: { instagram: '', facebook: '', tiktok: '', youtube: '' },
@@ -534,7 +552,9 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export function sectionTitle(s: Section): string {
   const def = SECTIONS[s.type];
-  const t = def?.titleKey ? s.settings[def.titleKey] : null;
+  // banners have no title: their own names tell one carousel from another ("Black Friday prorrogada")
+  const names = s.type === 'slideshow' ? s.blocks.map(b => String(b.settings.alt ?? '').trim()).filter(Boolean) : [];
+  const t = def?.titleKey ? s.settings[def.titleKey] : names.length ? names[0] + (s.blocks.length > 1 ? ` e mais ${s.blocks.length - 1}` : '') : null;
   return (typeof t === 'string' && t.trim()) || def?.name || 'Seção';
 }
 
@@ -655,6 +675,30 @@ function normSections(raw: unknown, allowed: SectionType[], sanitize: (html: str
   return list;
 }
 
+function normAnnouncement(v: Record<string, unknown>): Announcement {
+  const d = DEFAULT_GLOBAL.announcement;
+  const one = <T extends string>(x: unknown, list: readonly T[], fallback: T) => list.find(o => o === x) ?? fallback;
+  // before 2026-12-23 there was a single phrase (`text` + `link`)
+  const raw: unknown[] = Array.isArray(v.items) ? v.items : typeof v.text === 'string' && v.text.trim() ? [{ id: 'frase1', text: v.text, link: v.link }] : [];
+  const seen = new Set<string>();
+  const items = raw.slice(0, ANN_MAX).flatMap(x => {
+    if (!x || typeof x !== 'object') return [];
+    const o = x as Record<string, unknown>;
+    let id = cleanId(o.id);
+    if (seen.has(id)) id = newId();
+    seen.add(id);
+    return [{ id, text: str(o.text, 160), link: link(o.link) }];
+  });
+  const seconds = Number(v.seconds);
+  return {
+    enabled: bool(v.enabled, true), items, bg: color(v.bg, d.bg), bg2: color(v.bg2, ''), color: color(v.color, d.color), showInstagram: bool(v.showInstagram, true),
+    animation: one(v.animation, ANN_ANIMATIONS.map(o => o.value), d.animation), effect: one(v.effect, ANN_EFFECTS.map(o => o.value), d.effect),
+    seconds: Number.isFinite(seconds) && v.seconds != null ? Math.min(15, Math.max(2, Math.round(seconds))) : d.seconds,
+    speed: one(v.speed, ['slow', 'normal', 'fast'], d.speed), separator: one(v.separator, ['dot', 'star', 'heart', 'bar'], d.separator), size: one(v.size, ['s', 'm', 'l'], d.size),
+    uppercase: bool(v.uppercase, false), arrows: bool(v.arrows, false), sticky: bool(v.sticky, false),
+  };
+}
+
 export function normalizeDoc(raw: unknown, sanitize: (html: string) => string = s => s): ThemeDoc {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const g = (r.global && typeof r.global === 'object' ? r.global : {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -669,10 +713,7 @@ export function normalizeDoc(raw: unknown, sanitize: (html: string) => string = 
       background: color(col.background, d.colors.background), accentPink: color(col.accentPink, d.colors.accentPink),
     },
     font: FONTS.includes(g.font) ? g.font : d.font,
-    announcement: {
-      enabled: bool(ann.enabled, true), text: str(ann.text, 160), link: link(ann.link),
-      bg: color(ann.bg, d.announcement.bg), color: color(ann.color, d.announcement.color), showInstagram: bool(ann.showInstagram, true),
-    },
+    announcement: normAnnouncement(ann),
     header: { menu: normMenu(g.header?.menu) },
     footer: {
       menuTitle: str(ft.menuTitle, 60, d.footer.menuTitle), menu: normMenu(ft.menu).map(m => ({ ...m, children: [] })),

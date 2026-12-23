@@ -12,12 +12,20 @@ import { HeartIc } from './Favorites';
 import { useFavorites } from '@/lib/favorites';
 import { useStore } from './StoreProvider';
 import { openChat } from './ChatWidget';
+import { AnnouncementBar } from './AnnouncementBar';
+import type { Announcement } from '@/lib/theme/schema';
 
-export type Announcement = { enabled: boolean; text: string; link: string; color: string; showInstagram: boolean };
-type Props = { logoUrl: string; storeName: string; menu: NavItem[]; instagram: string; announcement?: Announcement };
+type Props = { logoUrl: string; storeName: string; menu: NavItem[]; instagram: string; announcement: Announcement };
 
 export function Header({ logoUrl, storeName, menu, instagram, announcement }: Props) {
-  const ann = announcement ?? { enabled: true, text: '', link: '', color: '#ffffff', showInstagram: true };
+  // inside the editor the bar follows what is being typed, before it is saved
+  const [live, setLive] = useState<Announcement | null>(null);
+  const ann = live ?? announcement;
+  useEffect(() => {
+    const on = (e: Event) => setLive((e as CustomEvent<Announcement>).detail);
+    addEventListener('lf:ann', on);
+    return () => removeEventListener('lf:ann', on);
+  }, []);
   const ref = useRef<HTMLElement>(null);
   const [megaOpen, setMegaOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -59,14 +67,11 @@ export function Header({ logoUrl, storeName, menu, instagram, announcement }: Pr
   return (
     <>
       <header className="hdr" ref={ref} data-section-id="header" data-section-label="Cabeçalho">
-        {ann.enabled && (
-          <div className={'adbar' + (ann.text ? ' has-text' : '')} data-section-id="announcement" data-section-label="Barra de anúncio">
+        {ann.enabled && (ann.items.some(p => p.text.trim()) ? <AnnouncementBar a={ann} instagram={instagram} /> : (
+          <div className="adbar" data-section-id="announcement" data-section-label="Barra de anúncio">
             {ann.showInstagram && instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram"><InstaSmall /></a>}
-            {ann.text && (ann.link
-              ? <Link className="ann" href={ann.link} data-live="announcement.text" style={{ color: ann.color }}>{ann.text}</Link>
-              : <span className="ann" data-live="announcement.text" style={{ color: ann.color }}>{ann.text}</span>)}
           </div>
-        )}
+        ))}
         <div className="head-main">
           <button className="burger" aria-label="Abrir menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><Burger /></button>
           <Link className="logo" href="/" aria-label={storeName}>

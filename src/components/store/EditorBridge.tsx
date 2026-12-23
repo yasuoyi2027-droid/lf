@@ -129,6 +129,8 @@ export function EditorBridge() {
         schedule();
       } else if (d.type === 'slide') {
         dispatchEvent(new CustomEvent('lf:slide', { detail: (d.id as string | null) ?? null }));
+      } else if (d.type === 'announcement') {
+        dispatchEvent(new CustomEvent('lf:ann', { detail: d.value }));
       } else if (d.type === 'refresh') {
         router.refresh();
       } else if (d.type === 'vars') {

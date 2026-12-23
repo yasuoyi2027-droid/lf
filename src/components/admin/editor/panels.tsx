@@ -14,7 +14,7 @@ import { pageContentAction } from '@/lib/theme/actions';
 import { useEditorData } from './context';
 import { FieldList } from './fields';
 import { MenuEditor } from './MenuEditor';
-import { ImagePicker, LinkPicker } from './pickers';
+import { ImagePicker } from './pickers';
 import { Btn, ColorPicker, FieldShell, Popover, RichText, TextArea, TextInput, Toggle, cx } from './ui';
 import type { PageSel, View } from './types';
 
@@ -33,11 +33,13 @@ export type PanelCtx = {
   hovered: string | null;
   hover: (id: string | null) => void;
   onAdd: (list: ListKey) => void;
+  /** the preview shows this item (a phrase of the announcement bar) and waits on it; null lets it go */
+  show: (id: string | null) => void;
 };
 
 /* ---------------- shared bits ---------------- */
 
-function PanelHeader({ title, sub, onBack, icon: Icon, actions }: { title: string; sub?: string; onBack: () => void; icon?: LucideIcon; actions?: React.ReactNode }) {
+export function PanelHeader({ title, sub, onBack, icon: Icon, actions }: { title: string; sub?: string; onBack: () => void; icon?: LucideIcon; actions?: React.ReactNode }) {
   return (
     <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-gray-100 bg-white/95 px-2 py-2.5 backdrop-blur">
       <button onClick={onBack} className="flex h-11 items-center gap-1 rounded-xl px-2.5 text-[14px] font-semibold text-gray-700 hover:bg-gray-100" aria-label="Voltar">
@@ -118,7 +120,7 @@ export function RootPanel(c: PanelCtx) {
     <div className="px-2 pb-28">
       {!bare && <>
       <GroupTitle>Topo da loja</GroupTitle>
-      <Row icon={Megaphone} label="Barra de anúncio" sub={g.announcement.text || 'Faixa fina no topo'} hidden={!g.announcement.enabled}
+      <Row icon={Megaphone} label="Barra de anúncio" sub={g.announcement.items.map(x => x.text.trim()).filter(Boolean).join(' · ') || 'Faixa fina no topo'} hidden={!g.announcement.enabled}
         onEye={() => update(d => ({ ...d, global: { ...d.global, announcement: { ...d.global.announcement, enabled: !d.global.announcement.enabled } } }))}
         onClick={() => go({ k: 'announcement' }, { scroll: true })} active={sel('announcement')} onHover={on => hover(on ? 'announcement' : null)} />
       <Row icon={PanelTop} label="Cabeçalho e menu" sub="Logo e links do topo" onClick={() => go({ k: 'header' }, { scroll: true })} active={sel('header')} onHover={on => hover(on ? 'header' : null)} />
@@ -336,38 +338,13 @@ function Gone({ c }: { c: PanelCtx }) {
 /* ---------------- global parts ---------------- */
 
 type G = ThemeDoc['global'];
-function useGlobal(c: PanelCtx) {
+export function useGlobal(c: PanelCtx) {
   const g = c.doc.global;
   const set = <K extends keyof G>(k: K, v: G[K], key?: string) => c.update(d => ({ ...d, global: { ...d.global, [k]: v } }), key ?? `g.${String(k)}`);
   return { g, set };
 }
 
-export function AnnouncementPanel({ c }: { c: PanelCtx }) {
-  const { g, set } = useGlobal(c);
-  const a = g.announcement;
-  const put = (p: Partial<G['announcement']>, key: string) => set('announcement', { ...a, ...p }, `ann.${key}`);
-  return (
-    <div className="pb-28">
-      <PanelHeader title="Barra de anúncio" sub="Faixa fina no topo de todas as páginas" icon={Megaphone} onBack={() => c.go({ k: 'root' })} />
-      <div className="space-y-6 p-4">
-        <Toggle checked={a.enabled} onChange={v => put({ enabled: v }, 'enabled')} label="Mostrar a barra" />
-        {a.enabled && (
-          <>
-            <FieldShell label="Recado" help="Ex.: FRETE GRÁTIS acima de R$ 299 · Vazio = só a cor (como hoje).">
-              <TextInput value={a.text} onChange={v => put({ text: v }, 'text')} maxLength={160} placeholder="Ex.: Frete grátis para todo o Brasil" />
-            </FieldShell>
-            {a.text && <FieldShell label="Ao tocar no recado, levar para" help="Opcional."><LinkPicker value={a.link} onChange={v => put({ link: v }, 'link')} /></FieldShell>}
-            <FieldShell label="Cor da barra"><ColorPicker value={a.bg} onChange={v => put({ bg: v || '#ffaad8' }, 'bg')} swatches={swatchesOf(g)} /></FieldShell>
-            {a.text && <FieldShell label="Cor do texto"><ColorPicker value={a.color} onChange={v => put({ color: v || '#ffffff' }, 'color')} swatches={swatchesOf(g)} /></FieldShell>}
-            <Toggle checked={a.showInstagram} onChange={v => put({ showInstagram: v }, 'ig')} label="Ícone do Instagram" help="Aparece no canto esquerdo da barra (computador)." />
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const swatchesOf = (g: G) => [
+export const swatchesOf = (g: G) => [
   { color: g.colors.primary, label: 'Cor principal' }, { color: g.colors.primaryDark, label: 'Cor escura' },
   { color: g.colors.background, label: 'Fundo' }, { color: g.colors.accentPink, label: 'Destaque' }, { color: g.announcement.bg, label: 'Barra de anúncio' },
 ];

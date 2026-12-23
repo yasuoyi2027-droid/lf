@@ -12,8 +12,9 @@ import { useConfirm, useToast } from '@/components/admin/ui/feedback';
 import { EditorDataProvider, type EditorData } from './context';
 import { AddSectionModal, PageSelector, Tour, VersionsDrawer } from './extras';
 import {
-  AnnouncementPanel, BlockPanel, FooterPanel, HeaderPanel, PagePanel, RootPanel, SectionPanel, TemplatePanel, ThemePanel, WhatsAppPanel, type PanelCtx,
+  BlockPanel, FooterPanel, HeaderPanel, PagePanel, RootPanel, SectionPanel, TemplatePanel, ThemePanel, WhatsAppPanel, type PanelCtx,
 } from './panels';
+import { AnnouncementPanel } from './announcement-panel';
 import { Popover, cx } from './ui';
 import { pathOf, type PageSel, type View } from './types';
 
@@ -209,13 +210,13 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
     timer.current = setTimeout(() => { void flush(); }, 400);
   }, [doc, flush]);
 
-  // instant feedback for colors and the announcement text (the refresh after saving confirms it)
+  // instant feedback for colors and the announcement bar (the refresh after saving confirms it)
   const g = doc.global;
   useEffect(() => {
     if (!frameReady) return;
     post({ type: 'vars', vars: { '--color-primary': g.colors.primary, '--color-primary-dark': g.colors.primaryDark, '--color-bg': g.colors.background, '--color-pink': g.colors.accentPink, '--color-adbar': g.announcement.bg } });
   }, [frameReady, post, g.colors, g.announcement.bg]);
-  useEffect(() => { if (frameReady) post({ type: 'text', key: 'announcement.text', value: g.announcement.text }); }, [frameReady, post, g.announcement.text]);
+  useEffect(() => { if (frameReady) post({ type: 'announcement', value: g.announcement }); }, [frameReady, post, g.announcement]);
   useEffect(() => { if (frameReady) post({ type: 'text', key: 'footer.legalText', value: g.footer.legalText }); }, [frameReady, post, g.footer.legalText]);
 
   // never lose work: warn when closing with unsaved changes
@@ -332,7 +333,7 @@ export function ThemeEditor({ initial, published: initialPublished, data, focus,
   }, [data, doc, g.colors, g.announcement.bg]);
 
   const hover = useCallback((id: string | null) => { setHovered(id); post({ type: 'hover', id }); }, [post]);
-  const ctx: PanelCtx = { doc, update, go, page, hovered, hover, onAdd: setAdding };
+  const ctx: PanelCtx = { doc, update, go, page, hovered, hover, onAdd: setAdding, show: id => post({ type: 'slide', id }) };
 
   const panel = (() => {
     switch (view.k) {
