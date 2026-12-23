@@ -1,6 +1,7 @@
 // Transactional email templates: table layout + inline styles (Gmail/Outlook safe), responsive, pt-BR.
 // Every user/admin-provided string goes through esc().
 import { brl } from '@/lib/money';
+import { tidyTitle } from '@/lib/colors';
 import type { Address, PaymentData, ShippingChoice } from '@/lib/db/schema';
 
 export type Brand = {
@@ -27,6 +28,11 @@ const INK = '#1d1d1b', MUTED = '#6b7280', LINE = '#ece5e7', SOFT = '#f7f3f4';
 const firstName = (name: string) => esc(name.trim().split(/\s+/)[0] || name);
 const methodLabel = (m: EmailOrder['paymentMethod']) => (m === 'pix' ? 'Pix' : m === 'boleto' ? 'Boleto' : 'Cartão de crédito');
 const dateBR = (d: string | Date) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+const timeBR = (d: string | Date) => new Date(d).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+const dayBR = (d: string | Date) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+/** Plain first name, for subjects (no HTML). */
+const plainFirst = (name: string) => (name.trim().split(/\s+/)[0] || '').slice(0, 30);
 
 function layout(b: Brand, opts: { title: string; preheader: string; body: string }): string {
   const help: string[] = [];
@@ -114,7 +120,7 @@ function itemsTable(b: Brand, items: EmailItem[]) {
       ${it.imageUrl ? `<img src="${esc(abs(b, it.imageUrl))}" width="56" height="70" alt="" style="display:block;width:56px;height:70px;object-fit:cover;border-radius:8px;border:0;background:${SOFT};">` : `<div style="width:56px;height:70px;border-radius:8px;background:${SOFT};"></div>`}
     </td>
     <td valign="top" style="padding:10px 0;border-bottom:1px solid ${LINE};font-size:14px;line-height:1.45;">
-      <div style="font-weight:600;color:${INK};">${esc(it.title)}</div>
+      <div style="font-weight:600;color:${INK};">${esc(tidyTitle(it.title))}</div>
       ${it.variantTitle ? `<div style="font-size:12px;color:${MUTED};">${esc(it.variantTitle)}</div>` : ''}
       <div style="font-size:12px;color:${MUTED};">Qtd: ${it.quantity}</div>
     </td>
@@ -157,13 +163,18 @@ function summary(b: Brand, o: EmailOrder, items: EmailItem[]) {
 function pixBlock(b: Brand, o: EmailOrder, orderLink: string, qrImageUrl: string | null) {
   const code = o.paymentData.pixQrCode;
   if (!code) return button(b, orderLink, 'Ver como pagar');
+  const until = o.paymentData.pixExpiresAt ? timeBR(o.paymentData.pixExpiresAt) : null;
   return box(`
-    <div style="font-weight:700;font-size:15px;margin-bottom:6px;">Pague com Pix para confirmar seu pedido</div>
-    <div style="font-size:13px;color:${MUTED};margin-bottom:14px;">Abra o app do seu banco, escolha Pix &gt; QR Code ou "Pix Copia e Cola".${o.paymentData.pixExpiresAt ? ` O código vale até <strong>${esc(dateBR(o.paymentData.pixExpiresAt))}</strong>.` : ''}</div>
-    ${qrImageUrl ? `<div style="text-align:center;margin:0 0 14px;"><img src="${esc(qrImageUrl)}" width="180" height="180" alt="QR Code Pix" style="display:inline-block;width:180px;height:180px;border:0;background:#fff;border-radius:8px;"></div>` : ''}
-    <div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${MUTED};margin-bottom:6px;">Pix Copia e Cola</div>
+    <div style="text-align:center;">
+      <div style="font-size:13px;color:${MUTED};">Valor do Pix</div>
+      <div style="font-size:30px;line-height:1.2;font-weight:700;color:${b.primaryDark};">${brl(o.totalCents)}</div>
+      ${until ? `<div style="font-size:13px;color:${INK};margin-top:4px;">Vale até <strong>${esc(until)}</strong></div>` : ''}
+    </div>
+    ${qrImageUrl ? `<div style="text-align:center;margin:16px 0 0;"><img src="${esc(qrImageUrl)}" width="180" height="180" alt="QR Code do Pix" style="display:inline-block;width:180px;height:180px;border:0;background:#fff;border-radius:8px;"></div>` : ''}
+    <div style="font-size:12px;font-weight:700;color:${MUTED};margin:16px 0 6px;">Pix Copia e Cola</div>
     <div style="font-family:Menlo,Consolas,monospace;font-size:11px;line-height:1.5;word-break:break-all;background:#ffffff;border:1px dashed ${b.primary};border-radius:8px;padding:10px 12px;color:${INK};">${esc(code)}</div>
-  `) + button(b, orderLink, 'Pagar com Pix');
+  `) + button(b, orderLink, 'Copiar o código e pagar')
+    + small('<strong>Como pagar:</strong> abra o app do seu banco, escolha Pix, depois "Pix Copia e Cola", e cole o código. A confirmação chega em segundos.');
 }
 
 function boletoBlock(b: Brand, o: EmailOrder) {
@@ -182,39 +193,105 @@ const plain = (lines: (string | false | null | undefined)[]) => lines.filter(Boo
 
 export function orderReceivedEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { order: string; pixQr: string | null }): Rendered {
   const pending = o.paymentStatus !== 'approved';
+  const pix = pending && o.paymentMethod === 'pix';
   const body = [
     badge(b, `Pedido #${o.number}`),
-    h1(`Recebemos seu pedido, ${firstName(o.name)}! 🛍️`),
+    h1(pix ? `${firstName(o.name)}, falta só o Pix` : `Recebemos seu pedido, ${firstName(o.name)}`),
     p(pending
-      ? (o.paymentMethod === 'pix' ? 'Falta só o pagamento via Pix. Assim que ele cair (leva segundos), a gente separa tudo com carinho.'
-        : o.paymentMethod === 'boleto' ? 'Assim que o boleto for compensado, a gente separa tudo com carinho e avisa por aqui.'
+      ? (pix ? 'Seu pedido está feito e as peças estão separadas para você. Pague o Pix abaixo para confirmar.'
+        : o.paymentMethod === 'boleto' ? 'Assim que o boleto for compensado, começamos a preparar seu pedido e avisamos por aqui.'
           : 'Seu pagamento está em análise. Avisamos assim que for aprovado.')
-      : 'Seu pagamento foi aprovado e já estamos separando tudo com carinho.'),
-    steps(b, pending ? 0 : 1),
-    pending && o.paymentMethod === 'pix' ? pixBlock(b, o, links.order, links.pixQr) : '',
+      : 'Seu pagamento foi aprovado e já estamos preparando seu pedido.'),
+    pix ? pixBlock(b, o, links.order, links.pixQr) : steps(b, pending ? 0 : 1),
     pending && o.paymentMethod === 'boleto' ? boletoBlock(b, o) : '',
-    !(pending && o.paymentMethod === 'pix') ? button(b, links.order, 'Acompanhar pedido') : '',
+    pix ? '' : button(b, links.order, 'Acompanhar pedido'),
     summary(b, o, items),
   ].join('\n');
   return {
-    subject: pending ? `Pedido #${o.number} recebido – aguardando pagamento` : `Pedido #${o.number} recebido`,
-    html: layout(b, { title: `Pedido #${o.number} recebido`, preheader: pending ? 'Finalize o pagamento para confirmarmos seu pedido.' : 'Obrigada pela compra!', body }),
-    text: plain([`Recebemos seu pedido #${o.number}!`, o.paymentData.pixQrCode && pending ? `Pix Copia e Cola: ${o.paymentData.pixQrCode}` : null, o.paymentData.boletoUrl && pending ? `Boleto: ${o.paymentData.boletoUrl}` : null, `Total: ${brl(o.totalCents)}`, `Acompanhe: ${links.order}`]),
+    subject: pix ? `Seu Pix de ${brl(o.totalCents)} está pronto (pedido #${o.number})` : pending ? `Pedido #${o.number} recebido, aguardando pagamento` : `Pedido #${o.number} recebido`,
+    html: layout(b, {
+      title: `Pedido #${o.number}`, body,
+      preheader: pix ? `${o.paymentData.pixExpiresAt ? `Vale até ${timeBR(o.paymentData.pixExpiresAt)}. ` : ''}Copie o código e pague no app do seu banco.` : pending ? 'Finalize o pagamento para confirmarmos seu pedido.' : 'Obrigada pela compra!',
+    }),
+    text: plain([`Recebemos seu pedido #${o.number}.`, pix && o.paymentData.pixQrCode ? `Pix Copia e Cola: ${o.paymentData.pixQrCode}` : null, o.paymentData.boletoUrl && pending ? `Boleto: ${o.paymentData.boletoUrl}` : null, `Total: ${brl(o.totalCents)}`, `Acompanhe: ${links.order}`]),
+  };
+}
+
+/**
+ * Pix made and not paid. Only true urgency: the hour is the real end of the code and `until` the real end of the one-click link.
+ * Every one of them can cross with a payment, so all say what to do when it is already paid.
+ */
+export function pixReminderEmail(b: Brand, step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last', o: EmailOrder, items: EmailItem[], links: { order: string; stop: string; until: Date }): Rendered {
+  const name = firstName(o.name), who = plainFirst(o.name);
+  const first = tidyTitle(items[0]?.title ?? 'pedido'), more = items.length - 1;
+  const what = more > 0 ? `${first} e mais ${more} ${more === 1 ? 'peça' : 'peças'}` : first;
+  const ends = o.paymentData.pixExpiresAt ? timeBR(o.paymentData.pixExpiresAt) : null;
+  const total = brl(o.totalCents);
+  const c = {
+    pix_soon: {
+      subject: ends ? `${who}, seu Pix vence às ${ends}` : `${who}, seu Pix está quase vencendo`, badge: 'Falta pouco', title: ends ? `Seu Pix vence às ${ends}` : 'Seu Pix está quase vencendo',
+      text: `${name}, suas peças continuam separadas para você até o Pix vencer. É só copiar o código e pagar no app do banco.`, cta: `Pagar ${total}`, pre: `${what}: ainda dá tempo de garantir.`,
+    },
+    pix_expired: {
+      subject: `${who}, seu Pix venceu. Quer gerar outro?`, badge: `Pedido #${o.number}`, title: 'Seu Pix venceu, mas dá para gerar outro',
+      text: `Acontece, ${name}. Com um toque você gera um novo código, com o mesmo valor e sem preencher nada de novo.`, cta: 'Gerar novo Pix', pre: `Mesmo valor (${total}), sem preencher nada de novo.`,
+    },
+    pix_day: {
+      subject: `${who}, ainda quer: ${first}?`.slice(0, 150), badge: `Pedido #${o.number}`, title: 'Suas escolhas ainda estão aqui',
+      text: `${name}, seu pedido ficou sem pagamento. Se ainda quiser as peças, é só gerar um novo Pix: seus dados e o valor continuam os mesmos.`, cta: `Gerar Pix de ${total}`, pre: 'Seu pedido está salvo. É só gerar um novo Pix.',
+    },
+    pix_last: {
+      subject: `Último lembrete do seu pedido #${o.number}`, badge: 'Último lembrete', title: `Seu pedido fica salvo até ${dayBR(links.until)}`,
+      text: `${name}, este é o nosso último e-mail sobre este pedido. Depois do dia ${dayBR(links.until)} o link abaixo deixa de funcionar e seria preciso montar o carrinho de novo.`, cta: `Gerar Pix de ${total}`, pre: `O link do seu pedido vale até ${dayBR(links.until)}.`,
+    },
+  }[step];
+  const live = step === 'pix_soon';
+  const wa = b.whatsapp ? `https://wa.me/${b.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Tenho uma dúvida sobre o pedido #${o.number}.`)}` : '';
+  const body = [
+    badge(b, c.badge), h1(esc(c.title)), p(c.text),
+    live && o.paymentData.pixQrCode ? box(`<div style="font-size:12px;font-weight:700;color:${MUTED};margin:0 0 6px;">Pix Copia e Cola</div>
+      <div style="font-family:Menlo,Consolas,monospace;font-size:11px;line-height:1.5;word-break:break-all;background:#ffffff;border:1px dashed ${b.primary};border-radius:8px;padding:10px 12px;color:${INK};">${esc(o.paymentData.pixQrCode)}</div>`) : '',
+    button(b, links.order, c.cta),
+    itemsTable(b, items), totals(b, o),
+    live ? '' : small('As peças não ficam reservadas depois que o Pix vence: vale o estoque do momento.'),
+    wa ? p(`<strong>Ficou com dúvida</strong> de tamanho, entrega ou pagamento? <a href="${esc(wa)}" style="color:${b.primaryDark};font-weight:600;">Fale com a gente no WhatsApp</a>.`, 'font-size:14px;') : '',
+    small('<strong>Já pagou?</strong> Pode ignorar este e-mail. A confirmação chega sozinha.'),
+    small(`Não quer mais lembretes deste pedido? <a href="${safeUrl(links.stop)}" style="color:${MUTED};">Parar lembretes</a>.`),
+  ].join('\n');
+  return {
+    subject: c.subject, html: layout(b, { title: c.title, preheader: c.pre, body }),
+    text: plain([c.title, `${what} · ${total}`, live && o.paymentData.pixQrCode && `Pix Copia e Cola: ${o.paymentData.pixQrCode}`, `${c.cta}: ${links.order}`, 'Já pagou? Pode ignorar este e-mail.', `Parar lembretes: ${links.stop}`]),
+  };
+}
+
+export function orderProcessingEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { order: string }): Rendered {
+  const body = [
+    badge(b, `Pedido #${o.number}`),
+    h1('Estamos separando seu pedido'),
+    p(`Oi, ${firstName(o.name)}! Suas peças estão sendo separadas e embaladas. Avisamos por aqui assim que o pedido for enviado.`),
+    steps(b, 1),
+    button(b, links.order, 'Acompanhar pedido'),
+    summary(b, o, items),
+  ].join('\n');
+  return {
+    subject: `Estamos separando seu pedido #${o.number}`,
+    html: layout(b, { title: 'Pedido em separação', preheader: 'Avisamos por aqui assim que ele for enviado.', body }),
+    text: plain([`Estamos separando seu pedido #${o.number}.`, `Acompanhe: ${links.order}`]),
   };
 }
 
 export function paymentApprovedEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { order: string }): Rendered {
   const body = [
     badge(b, 'Pagamento aprovado'),
-    h1(`Pagamento aprovado, ${firstName(o.name)}! 🎉`),
+    h1(`Pagamento aprovado, ${firstName(o.name)}`),
     p(`Obrigada pela compra! Seu pedido <strong>#${o.number}</strong> já está sendo preparado. Quando ele for enviado, você recebe o código de rastreio por aqui.`),
     steps(b, 1),
     button(b, links.order, 'Acompanhar pedido'),
     summary(b, o, items),
   ].join('\n');
   return {
-    subject: `Pagamento aprovado – pedido #${o.number}`,
-    html: layout(b, { title: 'Pagamento aprovado', preheader: 'Já estamos preparando seu pedido com carinho.', body }),
+    subject: `Pagamento aprovado: pedido #${o.number}`,
+    html: layout(b, { title: 'Pagamento aprovado', preheader: 'Já estamos preparando seu pedido.', body }),
     text: plain([`Pagamento aprovado! Pedido #${o.number}.`, `Total: ${brl(o.totalCents)}`, `Acompanhe: ${links.order}`]),
   };
 }
@@ -222,7 +299,7 @@ export function paymentApprovedEmail(b: Brand, o: EmailOrder, items: EmailItem[]
 export function orderShippedEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { order: string; track?: string }): Rendered {
   const body = [
     badge(b, 'A caminho'),
-    h1(`Seu pedido está a caminho! 📦`),
+    h1('Seu pedido está a caminho'),
     p(`Oi, ${firstName(o.name)}! O pedido <strong>#${o.number}</strong> foi enviado${o.shipping ? ` por <strong>${esc(o.shipping.carrier)} ${esc(o.shipping.name)}</strong>` : ''}.`),
     steps(b, 2),
     o.trackingCode ? box(`<div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${MUTED};margin-bottom:4px;">Código de rastreio</div><div style="font-family:Menlo,Consolas,monospace;font-size:18px;font-weight:700;letter-spacing:1px;">${esc(o.trackingCode)}</div>`) : '',
@@ -232,7 +309,7 @@ export function orderShippedEmail(b: Brand, o: EmailOrder, items: EmailItem[], l
     summary(b, o, items),
   ].join('\n');
   return {
-    subject: `Pedido #${o.number} enviado${o.trackingCode ? ` – rastreio ${o.trackingCode}` : ''}`,
+    subject: `Pedido #${o.number} enviado${o.trackingCode ? `: rastreio ${o.trackingCode}` : ''}`,
     html: layout(b, { title: 'Pedido enviado', preheader: o.trackingCode ? `Código de rastreio: ${o.trackingCode}` : 'Seu pedido está a caminho!', body }),
     text: plain([`Seu pedido #${o.number} foi enviado.`, o.trackingCode && `Rastreio: ${o.trackingCode}`, `Acompanhe: ${links.track || o.trackingUrl || links.order}`, o.trackingUrl && links.track && `Transportadora: ${o.trackingUrl}`]),
   };
@@ -241,18 +318,18 @@ export function orderShippedEmail(b: Brand, o: EmailOrder, items: EmailItem[], l
 export function orderDeliveredEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { order: string; review: string }, reminder = false): Rendered {
   const body = [
     badge(b, reminder ? 'Sua opinião importa' : 'Entregue'),
-    h1(reminder ? `O que achou da sua compra, ${firstName(o.name)}? 💬` : `Seu pedido chegou! 💚`),
+    h1(reminder ? `O que achou da sua compra, ${firstName(o.name)}?` : 'Seu pedido chegou'),
     p(reminder
       ? `Faz alguns dias que o pedido <strong>#${o.number}</strong> chegou. Conta pra gente o que você achou? Sua avaliação ajuda outras clientes a escolher.`
       : `Oi, ${firstName(o.name)}! O pedido <strong>#${o.number}</strong> foi entregue. Esperamos que você ame cada peça!`),
     reminder ? '' : steps(b, 3),
-    box(`<div style="font-weight:700;font-size:15px;margin-bottom:4px;">Avalie sua compra ⭐⭐⭐⭐⭐</div><div style="font-size:13px;color:${MUTED};">Leva menos de 1 minuto. Pode mandar foto usando a peça!</div>`),
+    box(`<div style="font-weight:700;font-size:15px;margin-bottom:4px;">Avalie sua compra</div><div style="font-size:13px;color:${MUTED};">Leva menos de 1 minuto. Pode mandar foto usando a peça!</div>`),
     button(b, links.review, 'Avaliar minha compra', b.primaryDark),
     itemsTable(b, items),
     small(`Algum problema com a entrega ou quer trocar? Responda este e-mail ou chame no WhatsApp.`),
   ].join('\n');
   return {
-    subject: reminder ? `Conta pra gente: o que achou do pedido #${o.number}?` : `Pedido #${o.number} entregue 💚 Avalie sua compra`,
+    subject: reminder ? `Conta pra gente: o que achou do pedido #${o.number}?` : `Pedido #${o.number} entregue. Conta o que achou?`,
     html: layout(b, { title: reminder ? 'Avalie sua compra' : 'Pedido entregue', preheader: 'Conta pra gente o que você achou!', body }),
     text: plain([reminder ? `O que achou do pedido #${o.number}?` : `Seu pedido #${o.number} foi entregue!`, `Avalie: ${links.review}`]),
   };
@@ -266,7 +343,7 @@ export function orderCancelledEmail(b: Brand, o: EmailOrder, items: EmailItem[],
     h1(`Pedido #${o.number} cancelado`),
     p(`Oi, ${firstName(o.name)}. ${why}`),
     opts.refunded ? box(`<strong>Estorno de ${brl(o.totalCents)} solicitado.</strong><br><span style="font-size:13px;color:${MUTED};">${o.paymentMethod === 'credit_card' ? 'O valor volta para o seu cartão em até 2 faturas, conforme a operadora.' : 'O valor volta para a conta de origem em até 2 dias úteis.'}</span>`) : '',
-    opts.expired ? p('Ainda quer as peças? É só fazer o pedido de novo — enquanto tiver estoque, elas são suas!') : '',
+    opts.expired ? p('Ainda quer as peças? É só fazer o pedido de novo, enquanto houver estoque.') : '',
     button(b, links.store, 'Voltar à loja'),
     itemsTable(b, items),
   ].join('\n');
@@ -282,7 +359,7 @@ export function orderCancelledEmail(b: Brand, o: EmailOrder, items: EmailItem[],
 export function cartReminderEmail(b: Brand, c: { name: string; items: EmailItem[]; subtotalCents: number }, links: { cart: string }): Rendered {
   const body = [
     badge(b, 'Seu carrinho'),
-    h1(`${firstName(c.name)}, suas peças ainda estão aqui 💚`),
+    h1(`${firstName(c.name)}, suas peças ainda estão aqui`),
     p('Você começou uma compra e não terminou. Guardamos os produtos para você continuar de onde parou, sem procurar tudo de novo.'),
     itemsTable(b, c.items),
     p(`Total das peças: <strong>${brl(c.subtotalCents)}</strong>`),
@@ -301,8 +378,8 @@ export function backInStockEmail(b: Brand, item: EmailItem, links: { product: st
   const name = item.variantTitle ? `${item.title} (${item.variantTitle})` : item.title;
   const body = [
     badge(b, 'Chegou!'),
-    h1('A peça que você queria voltou 🎉'),
-    p(`<strong>${esc(name)}</strong> está disponível de novo. Corre que costuma acabar rápido.`),
+    h1('A peça que você queria voltou'),
+    p(`<strong>${esc(name)}</strong> está disponível de novo.`),
     itemsTable(b, [item]),
     button(b, links.product, 'Ver a peça'),
     small('Você pediu este aviso na página do produto. Não vamos usar seu e-mail para outra coisa.'),
@@ -318,8 +395,8 @@ export function backInStockEmail(b: Brand, item: EmailItem, links: { product: st
 
 export function adminNewOrderEmail(b: Brand, o: EmailOrder, items: EmailItem[], links: { admin: string }): Rendered {
   const body = [
-    badge(b, 'Novo pedido pago'),
-    h1(`💰 Pedido #${o.number} – ${brl(o.totalCents)}`),
+    badge(b, `Pedido #${o.number} pago`),
+    h1(`Venda nova: ${brl(o.totalCents)}`),
     p(`<strong>${esc(o.name)}</strong> · <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>${o.phone ? ` · ${esc(o.phone)}` : ''}<br>
       Pagamento: ${methodLabel(o.paymentMethod)}${o.paymentMethod === 'credit_card' && o.paymentData.installments ? ` em ${o.paymentData.installments}x` : ''} · Feito em ${esc(dateBR(o.createdAt))}`),
     o.customerNote ? box(`<strong>Observação da cliente:</strong><br>${esc(o.customerNote)}`, '#fff7e6') : '',
@@ -327,7 +404,7 @@ export function adminNewOrderEmail(b: Brand, o: EmailOrder, items: EmailItem[], 
     summary(b, o, items),
   ].join('\n');
   return {
-    subject: `Novo pedido #${o.number} – ${brl(o.totalCents)} (${methodLabel(o.paymentMethod)})`,
+    subject: `Venda nova: ${brl(o.totalCents)} no ${methodLabel(o.paymentMethod)} (pedido #${o.number})`,
     html: layout(b, { title: `Novo pedido #${o.number}`, preheader: `${o.name} · ${brl(o.totalCents)}`, body }),
     text: plain([`Novo pedido #${o.number}`, `${o.name} <${o.email}>`, `Total: ${brl(o.totalCents)}`, links.admin]),
   };

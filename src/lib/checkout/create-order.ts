@@ -9,7 +9,8 @@ import { brl, installments } from '@/lib/money';
 import { tidyTitle } from '@/lib/colors';
 import { readAttribution } from '@/lib/analytics';
 import { sendOrderEmail } from '@/lib/email/order-emails';
-import { addOrderEvent, expireOrder, markOrderPaid } from '@/lib/orders';
+import { scheduleRecovery } from '@/lib/email/recovery';
+import { addOrderEvent, expireOrder, markOrderPaid, reviveOrder } from '@/lib/orders';
 import { getGateway, otherGateways, paymentMessage, paymentStatusLabel, PaymentError, resolveGateway, type PaymentGateway, type PaymentRequest, type PaymentResult } from '@/lib/payments';
 import { reconcilePayment } from '@/lib/payments/apply';
 import { queueUtmify } from '@/lib/integrations/utmify';
@@ -19,6 +20,7 @@ import { captureCheckoutContext } from '@/lib/tracking/checkout';
 import type { Address, PaymentData, ShippingChoice } from '@/lib/db/schema';
 import { priceCart, publicLines, type Pricing } from './pricing';
 import { InsufficientStockError, reserveStock } from './stock';
+import { canRevive } from './revive';
 import type { CreateOrderInput, PaymentInput } from './validation';
 
 export type PaymentOutcome = { status: PaymentResult['status'] | 'error'; message: string };
@@ -178,9 +180,11 @@ export async function createOrder(input: CreateOrderInput, ctx: { ip?: string | 
       select count(*) filter (where lower(email) = lower(${input.customer.email})) as by_email,
              count(*) filter (where ${ctx.ip ?? ''} <> '' and tracking->>'ip' = ${ctx.ip ?? ''}) as by_ip,
              count(*) filter (where tracking->>'cpfHash' = ${cpfHash}) as by_cpf
-      from orders where status = 'pending' and paid_at is null and parent_order_id is null and created_at > now() - interval '24 hours'`);
+      from orders where status = 'pending' and paid_at is null and parent_order_id is null and created_at > now() - interval '24 hours'
+        -- a Pix that already ran out must not keep her from buying again
+        and (payment_method <> 'pix' or coalesce((payment_data->>'pixExpiresAt')::timestamptz, created_at + interval '30 minutes') > now())`);
     if (Number(open?.by_email) >= MAX_OPEN_PER_PERSON || Number(open?.by_cpf) >= MAX_OPEN_PER_PERSON || Number(open?.by_ip) >= MAX_OPEN_PER_IP) {
-      return fail('rate_limit', 'Você já tem pedidos aguardando pagamento. Pague ou aguarde eles expirarem antes de fazer outro, ou fale com a gente pelo WhatsApp.');
+      return fail('rate_limit', 'Você já tem pedidos aguardando pagamento. Pague um deles, espere o Pix vencer para fazer outro ou fale com a gente pelo WhatsApp.');
     }
   }
 
@@ -256,6 +260,7 @@ export async function createOrder(input: CreateOrderInput, ctx: { ip?: string | 
   await closeCartsForOrder(created.id, c.email, sessionId).catch(e => console.error('[checkout] carrinho salvo', e));
   runAfter(async () => {
     if (sendReceived) await sendOrderEmail('received', created.id);
+    if (input.payment.method === 'pix') await scheduleRecovery(created.id);
     await expireStaleOrders(20);
     await sendCartReminders(10);
   });
@@ -276,8 +281,9 @@ export function runAfter(fn: () => Promise<unknown>) {
 export async function retryPayment(token: string, payment: PaymentInput, ctx: { ip?: string | null } = {}): Promise<{ ok: boolean; error?: string; payment?: PaymentOutcome }> {
   const [o] = await db.select().from(schema.orders).where(eq(schema.orders.publicToken, token)).limit(1);
   if (!o) return { ok: false, error: 'Pedido não encontrado' };
-  if (o.status !== 'pending' || o.paidAt) return { ok: false, error: 'Este pedido não está aguardando pagamento' };
-  if (o.paymentStatus === 'in_process') return { ok: false, error: 'Seu pagamento está em análise. Aguarde o resultado por e-mail.' };
+  const back = payment.method === 'pix' && canRevive(o); // expired, she came back to pay
+  if (!back && (o.status !== 'pending' || o.paidAt)) return { ok: false, error: 'Este pedido não está aguardando pagamento' };
+  if (!back && o.paymentStatus === 'in_process') return { ok: false, error: 'Seu pagamento está em análise. Aguarde o resultado por e-mail.' };
   const settings = await getSettings();
   if (!payableMethods(settings.payments).includes(payment.method)) return { ok: false, error: 'Forma de pagamento indisponível' };
   const gw = await gatewayFor(payment);
@@ -297,6 +303,15 @@ export async function retryPayment(token: string, payment: PaymentInput, ctx: { 
     if (payment.installments > max) return { ok: false, error: `Parcelamento máximo: ${max}x sem juros` };
   }
 
+  if (back) {
+    try {
+      if (!(await reviveOrder(o.id))) return { ok: false, error: 'Este pedido não pode mais ser pago por aqui. Faça um novo pedido ou fale com a gente pelo WhatsApp.' };
+    } catch (e) {
+      if (e instanceof InsufficientStockError) return { ok: false, error: `${tidyTitle(e.title)} acabou enquanto o pedido esperava. Fale com a gente no WhatsApp ou escolha outra peça.` };
+      throw e;
+    }
+  }
+
   // the previous Pix/boleto must not be payable anymore
   if (o.paymentId && o.paymentProvider !== 'simulated' && o.paymentStatus === 'pending') {
     try { await getGateway(o.paymentProvider).cancel(o.paymentId); } catch (e) { console.warn('[checkout] cancelar pagamento anterior', e instanceof Error ? e.message : e); }
@@ -306,7 +321,10 @@ export async function retryPayment(token: string, payment: PaymentInput, ctx: { 
   await addOrderEvent(o.id, 'payment', `Nova tentativa de pagamento (${payment.method === 'pix' ? 'Pix' : payment.method === 'boleto' ? 'Boleto' : 'Cartão'}) · ${brl(total)}`, 'cliente');
   // the order keeps its old gateway until the new payment exists: the number and the gateway must always match
   const result = await attemptPayment(o.id, payment, 'cliente', { ...ctx, gateway: gw.gateway });
-  if (payment.method !== 'credit_card' && result.status === 'pending') runAfter(() => sendOrderEmail('received', o.id));
+  if (payment.method !== 'credit_card' && result.status === 'pending') runAfter(async () => {
+    await sendOrderEmail('received', o.id);
+    await scheduleRecovery(o.id); // Pix only; replaces the reminders of the old code
+  });
   return { ok: result.status !== 'error', error: result.status === 'error' ? result.message : undefined, payment: result };
 }
 

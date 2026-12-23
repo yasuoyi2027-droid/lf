@@ -4,7 +4,9 @@ import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-
 import { db, schema } from '@/lib/db';
 import { ABANDON_MINUTES, cartUrl } from '@/lib/carts';
 import { variantLabel } from '@/lib/colors';
-import { siteUrl } from '@/lib/checkout/site';
+import { orderUrl, siteUrl } from '@/lib/checkout/site';
+import { REVIVE_DAYS } from '@/lib/checkout/revive';
+import type { SavedCartItem } from '@/lib/db/schema';
 
 export const CARTS_PAGE = 25;
 const c = schema.abandonedCarts;
@@ -47,14 +49,71 @@ export async function listCarts(sp: Record<string, string | undefined>) {
 }
 export type CartRow = Awaited<ReturnType<typeof listCarts>>['rows'][number];
 
+/* ---------------- Pix made and not paid ---------------- */
+
+/** Unpaid Pix of the last days: still waiting (after 5 minutes) or expired. Not who bought something later, nor who was archived. */
+const pixWaiting = sql`o.payment_method = 'pix' and o.paid_at is null and o.parent_order_id is null and o.payment_data ? 'pixExpiresAt'
+  and o.created_at > now() - make_interval(days => ${REVIVE_DAYS}) and o.created_at < now() - interval '5 minutes'
+  and (o.status = 'pending' or (o.status = 'cancelled' and o.payment_status = 'expired'))
+  and not exists (select 1 from orders p where lower(p.email) = lower(o.email) and p.id <> o.id and (p.created_at > o.created_at or p.paid_at > o.created_at))
+  and not exists (select 1 from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'archived')`;
+/** Paid after a reminder left, after someone called her or after she reopened the order. */
+const pixRecovered = sql`o.payment_method = 'pix' and o.paid_at is not null and o.parent_order_id is null and exists (select 1 from order_events x where x.order_id = o.id and (
+  (x.type = 'recovery' and x.data->>'kind' in ('contact', 'revived') and x.created_at < o.paid_at)
+  or (x.type = 'email' and x.data->>'kind' = 'recovery' and (x.data->'mails'->0->>'at')::timestamptz < o.paid_at)))`;
+
+type PixRaw = {
+  id: number; number: number; name: string; email: string; phone: string | null; public_token: string; total_cents: number; status: string; created_at: string; expires_at: string | null; source: string | null;
+  contacted_at: string | null; revived: boolean; off: boolean; sent: number; next_at: string | null; paid_at: string | null; items: SavedCartItem[];
+};
+export async function listUnpaidPix(sp: Record<string, string | undefined>, recovered = false) {
+  const page = Math.max(1, Math.trunc(Number(sp.page)) || 1);
+  const base = recovered ? pixRecovered : pixWaiting;
+  const q = sp.q?.trim(), digits = q?.replace(/\D/g, '') ?? '';
+  const search = q ? sql`and (o.name ilike ${esc(q)} or o.email ilike ${esc(q)} or o.number::text = ${digits || '-'} ${digits.length >= 4 ? sql`or o.phone ilike ${esc(digits)}` : sql``})` : sql``;
+  const [rows, [total]] = await Promise.all([
+    db.execute<PixRaw>(sql`
+      select o.id, o.number, o.name, o.email, o.phone, o.public_token, o.total_cents, o.status, o.created_at, o.paid_at, o.payment_data->>'pixExpiresAt' as expires_at, o.utm->>'source' as source,
+        (select max(x.created_at) from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'contact') as contacted_at,
+        exists (select 1 from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'revived') as revived,
+        exists (select 1 from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'off') as off,
+        (select count(*)::int from order_events x, jsonb_array_elements(x.data->'mails') m where x.order_id = o.id and x.type = 'email' and x.data->>'kind' = 'recovery'
+          and (m->>'at')::timestamptz < least(now(), coalesce((x.data->>'stopped')::timestamptz, now()))) as sent,
+        (select min((m->>'at')::timestamptz) from order_events x, jsonb_array_elements(x.data->'mails') m where x.order_id = o.id and x.type = 'email' and x.data->>'kind' = 'recovery'
+          and x.data->>'stopped' is null and (m->>'at')::timestamptz > now()) as next_at,
+        (select coalesce(json_agg(json_build_object('variantId', i.id, 'title', i.title, 'quantity', i.quantity, 'imageUrl', i.image_url, 'variantTitle', i.variant_title) order by i.id), '[]'::json) from order_items i where i.order_id = o.id) as items
+      from orders o where ${base} ${search} order by ${recovered ? sql`o.paid_at` : sql`o.created_at`} desc limit ${CARTS_PAGE} offset ${(page - 1) * CARTS_PAGE}`),
+    db.execute<{ n: number }>(sql`select count(*)::int as n from orders o where ${base} ${search}`),
+  ]);
+  const iso = (d: string | null) => (d ? new Date(d).toISOString() : null);
+  return {
+    page, total: Number(total?.n ?? 0),
+    rows: [...rows].map(r => ({
+      id: Number(r.id), number: Number(r.number), name: r.name, email: r.email, phone: r.phone, link: orderUrl(r.public_token), totalCents: Number(r.total_cents),
+      waiting: r.status === 'pending', createdAt: iso(r.created_at)!, expiresAt: iso(r.expires_at), source: r.source, contactedAt: iso(r.contacted_at), revived: r.revived, off: r.off,
+      sent: Number(r.sent), nextAt: iso(r.next_at), paidAt: iso(r.paid_at), items: r.items,
+    })),
+  };
+}
+export type PixRow = Awaited<ReturnType<typeof listUnpaidPix>>['rows'][number];
+
+export async function pixStats() {
+  const [r] = await db.execute<{ open: number; open_cents: number; recovered: number; recovered_cents: number }>(sql`select
+    (select count(*)::int from orders o where ${pixWaiting}) as open, (select coalesce(sum(o.total_cents), 0)::int from orders o where ${pixWaiting}) as open_cents,
+    (select count(*)::int from orders o where ${pixRecovered}) as recovered, (select coalesce(sum(o.total_cents), 0)::int from orders o where ${pixRecovered} and o.status <> 'refunded') as recovered_cents`);
+  return { open: Number(r?.open ?? 0), openCents: Number(r?.open_cents ?? 0), recovered: Number(r?.recovered ?? 0), recoveredCents: Number(r?.recovered_cents ?? 0) };
+}
+
 /** Badges of the side menu: carts nobody called yet + WhatsApp requests whose product is back. */
 export async function recoveryCounts() {
-  const [[carts], [alerts]] = await Promise.all([
+  const [[carts], [alerts], [pix]] = await Promise.all([
+   
     db.select({ n: count() }).from(c).where(and(eq(c.status, 'open'), quiet, isNull(c.contactedAt))),
     db.execute<{ n: number }>(sql`select count(*)::int as n from stock_alerts a join product_variants v on v.id = a.variant_id join products p on p.id = a.product_id
       where a.notified_at is null and a.channel = 'whatsapp' and p.status = 'active' and (v.stock > 0 or not v.track_stock)`),
+    db.execute<{ n: number }>(sql`select count(*)::int as n from orders o where ${pixWaiting} and not exists (select 1 from order_events x where x.order_id = o.id and x.type = 'recovery' and x.data->>'kind' = 'contact')`),
   ]);
-  return { carts: carts?.n ?? 0, alerts: Number(alerts?.n ?? 0) };
+  return { carts: (carts?.n ?? 0) + Number(pix?.n ?? 0), alerts: Number(alerts?.n ?? 0) };
 }
 
 export type AlertPerson = { id: number; channel: 'email' | 'whatsapp'; contact: string; createdAt: string; notifiedAt: string | null };

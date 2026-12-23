@@ -133,8 +133,8 @@ async function runTest(id: string, v: (k: string) => string): Promise<TestResult
     case 'resend': {
       const res = await call('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${v('apiKey')}` } });
       if (res.ok) {
-        const j = (await res.json()) as { data?: { name: string; status: string }[] };
-        const ok = (j.data ?? []).filter(d => d.status === 'verified').map(d => d.name);
+        const j = (await res.json()) as { data?: { name: string; status: string; capabilities?: { sending?: string } }[] };
+        const ok = (j.data ?? []).filter(d => d.status === 'verified' || (d.status === 'partially_verified' && d.capabilities?.sending !== 'disabled')).map(d => d.name);
         return ok.length ? { ok: true, message: `Conectado. Domínio verificado: ${ok.join(', ')}.` } : { ok: true, message: 'Chave válida, mas nenhum domínio verificado ainda. Sem isso os e-mails não saem.' };
       }
       const body = (await res.json().catch(() => ({}))) as { name?: string };

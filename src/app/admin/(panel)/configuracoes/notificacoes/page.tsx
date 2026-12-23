@@ -5,8 +5,10 @@ import { CircleAlert, Mail } from 'lucide-react';
 import { requireOwner } from '@/lib/auth';
 import { db, schema } from '@/lib/db';
 import { getBrand } from '@/lib/email';
+import { senderOf } from '@/lib/email/sender';
+import { REVIVE_DAYS } from '@/lib/checkout/revive';
 import {
-  adminNewOrderEmail, contactEmail, orderCancelledEmail, orderDeliveredEmail, orderReceivedEmail, orderShippedEmail, paymentApprovedEmail,
+  adminNewOrderEmail, contactEmail, orderCancelledEmail, orderDeliveredEmail, orderProcessingEmail, orderReceivedEmail, orderShippedEmail, paymentApprovedEmail, pixReminderEmail,
   type EmailItem, type EmailOrder, type Rendered,
 } from '@/lib/email/templates';
 import { getIntegrationViews } from '@/lib/admin/integrations';
@@ -48,17 +50,23 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   });
   const link = (p: string) => `${b.siteUrl}${p}`;
   // the real sender (same rule as lib/email): the contact e-mail is only the reply-to, never the "De:"
-  const sender = resendCfg.values.from || `${b.storeName} <onboarding@resend.dev>`;
+  const sender = senderOf(resendCfg.values.from, b.storeName, b.siteUrl);
+  const remind = (step: 'pix_soon' | 'pix_expired' | 'pix_day' | 'pix_last') => pixReminderEmail(b, step, order(), items, { order: link('/pedido/exemplo/'), stop: link('/'), until: new Date(Date.now() + REVIVE_DAYS * 86_400_000) });
   const paid = { paymentStatus: 'approved', paymentMethod: 'credit_card' as const, paymentData: { installments: 3, cardBrand: 'visa', cardLast4: '4242' } };
   const shipped = { ...paid, trackingCode: 'AA123456789BR', trackingUrl: 'https://rastreamento.correios.com.br/app/index.php' };
 
   const TEMPLATES: Tpl[] = [
-    { key: 'recebido', title: 'Pedido recebido', when: 'Assim que a cliente finaliza a compra (com o Pix para pagar, se for o caso).', to: 'cliente', render: () => orderReceivedEmail(b, order(), items, { order: link('/pedido/exemplo/'), pixQr: null }) },
+    { key: 'recebido', title: 'Pix gerado', when: 'Na hora em que a cliente finaliza a compra, com o código para pagar.', to: 'cliente', render: () => orderReceivedEmail(b, order(), items, { order: link('/pedido/exemplo/'), pixQr: null }) },
+    { key: 'pix-vencendo', title: 'Pix quase vencendo', when: '12 minutos antes de o Pix vencer, se ela ainda não pagou.', to: 'cliente', render: () => remind('pix_soon') },
+    { key: 'pix-venceu', title: 'Pix venceu', when: 'Logo depois de vencer. O botão gera outro Pix com um toque.', to: 'cliente', render: () => remind('pix_expired') },
+    { key: 'pix-dia-seguinte', title: 'Lembrete do dia seguinte', when: 'Cerca de 20 horas depois, sempre entre 9h e 20h.', to: 'cliente', render: () => remind('pix_day') },
+    { key: 'pix-ultimo', title: 'Último lembrete', when: '3 dias depois. É o último e-mail sobre o pedido.', to: 'cliente', render: () => remind('pix_last') },
     { key: 'aprovado', title: 'Pagamento aprovado', when: 'Quando o pagamento é confirmado.', to: 'cliente', render: () => paymentApprovedEmail(b, order(paid), items, { order: link('/pedido/exemplo/') }) },
+    { key: 'separando', title: 'Pedido em separação', when: 'Quando você muda o pedido para “Em separação”.', to: 'cliente', render: () => orderProcessingEmail(b, order(paid), items, { order: link('/pedido/exemplo/') }) },
     { key: 'enviado', title: 'Pedido enviado', when: 'Quando você marca o pedido como enviado (com o código de rastreio).', to: 'cliente', render: () => orderShippedEmail(b, order(shipped), items, { order: link('/pedido/exemplo/') }) },
     { key: 'entregue', title: 'Pedido entregue + avalie', when: 'Quando o pedido é marcado como entregue. Pede uma avaliação.', to: 'cliente', render: () => orderDeliveredEmail(b, order(shipped), items, { order: link('/pedido/exemplo/'), review: link('/avaliar/exemplo/') }) },
     { key: 'lembrete', title: 'Lembrete de avaliação', when: 'Alguns dias depois da entrega, se ela ainda não avaliou.', to: 'cliente', render: () => orderDeliveredEmail(b, order(shipped), items, { order: link('/pedido/exemplo/'), review: link('/avaliar/exemplo/') }, true) },
-    { key: 'cancelado', title: 'Pedido cancelado', when: 'Quando um pedido é cancelado ou o Pix expira sem pagamento.', to: 'cliente', render: () => orderCancelledEmail(b, order(), items, { order: link('/pedido/exemplo/'), store: link('/') }, { expired: true }) },
+    { key: 'cancelado', title: 'Pedido cancelado', when: 'Quando você cancela um pedido (com ou sem estorno).', to: 'cliente', render: () => orderCancelledEmail(b, order(), items, { order: link('/pedido/exemplo/'), store: link('/') }, { refunded: true }) },
     { key: 'novo-pedido', title: 'Novo pedido', when: 'Chega para você a cada venda nova.', to: 'voce', render: () => adminNewOrderEmail(b, order(paid), items, { admin: link('/admin/pedidos/') }) },
     { key: 'contato', title: 'Nova mensagem do site', when: 'Chega para você quando alguém usa o “Fale conosco”.', to: 'voce', render: () => contactEmail(b, { name: 'Maria Exemplo', email: 'maria@exemplo.com', phone: '(11) 99999-0000', message: 'Olá! Vocês têm esse vestido no tamanho G?' }) },
   ];

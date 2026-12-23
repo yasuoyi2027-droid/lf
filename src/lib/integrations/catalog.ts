@@ -95,11 +95,11 @@ export const INTEGRATIONS: IntegrationDef[] = [
   },
   {
     id: 'resend', name: 'Resend (e-mails)', category: 'email',
-    description: 'E-mails de pedido recebido, pagamento aprovado, envio, entrega e avaliação.',
+    description: 'E-mails do pedido (Pix, aprovado, separação, envio, entrega) e os lembretes de Pix não pago.',
     docsUrl: 'https://resend.com/docs',
     fields: [
       { key: 'apiKey', label: 'API Key', secret: true, required: true, env: 'RESEND_API_KEY', placeholder: 're_…', help: 'resend.com > API Keys. Antes, verifique seu domínio em Domains.' },
-      { key: 'from', label: 'Remetente', secret: false, required: false, env: 'EMAIL_FROM', placeholder: 'Zalie Moda <pedidos@seudominio.com.br>', help: 'Precisa ser de um domínio verificado no Resend.' },
+      { key: 'from', label: 'Remetente', secret: false, required: false, env: 'EMAIL_FROM', placeholder: 'Zalie Moda <pedidos@seudominio.com.br>', help: 'Pode ser só o nome da loja: o endereço vira pedidos@ do seu site. O domínio precisa estar verificado no Resend.' },
       { key: 'adminEmail', label: 'E-mail que recebe os avisos', secret: false, required: false, env: 'EMAIL_ADMIN', type: 'email', help: 'Novo pedido e formulário de contato. Padrão: e-mail de contato da loja.' },
     ],
   },

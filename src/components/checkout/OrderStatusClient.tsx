@@ -37,6 +37,8 @@ export type OrderView = {
   simulated: boolean;
   retry: PaymentConfig & { pixTotalCents: number; totalCents: number; maxInstallments: number };
   whatsapp: string; canExchange: boolean;
+  /** the Pix ran out, but the order can still be paid with a new one */
+  canRevive: boolean;
 };
 
 const STEP_LABELS = ['Recebido', 'Pago', 'Enviado', 'Entregue'];
@@ -173,15 +175,15 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
     router.refresh();
   }
 
-  async function retry() {
-    if (!retryMethod) return;
+  async function retry(method: PaymentMethod | null = retryMethod) {
+    if (!method) return;
     setBusy(true); setActionError(null);
     try {
-      let payment: Record<string, unknown> = { method: retryMethod };
-      if (retryMethod === 'credit_card') {
+      let payment: Record<string, unknown> = { method };
+      if (method === 'credit_card') {
         if (!cardRef.current) throw new Error('O formulário do cartão ainda está carregando.');
         const t = await cardRef.current.tokenize();
-        payment = { method: retryMethod, token: t.token, installments: retryInst, paymentMethodId: t.paymentMethodId, issuerId: t.issuerId, deviceId: t.deviceId, gateway: t.gateway, holderName: t.holderName };
+        payment = { method, token: t.token, installments: retryInst, paymentMethodId: t.paymentMethodId, issuerId: t.issuerId, deviceId: t.deviceId, gateway: t.gateway, holderName: t.holderName };
       }
       const r = await fetch('/api/checkout/pay/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: order.token, payment }) });
       const j = await r.json().catch(() => ({ ok: false, error: 'Erro de conexão' }));
@@ -207,6 +209,9 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
   // a Pix still valid is the only thing on the screen: nothing next to it to take the customer away from paying
   const livePix = order.paymentMethod === 'pix' && !!order.payment.pixQrCode && !rejected && !pixExpired;
   const canRetry = pending && !livePix && live.paymentStatus !== 'in_process' && order.retry.methods.length > 0;
+  const revive = order.canRevive && cancelled && live.paymentStatus === 'expired';
+  // a new Pix needs no choice: one tap makes it
+  const onlyPix = order.paymentMethod === 'pix' && order.retry.methods.length === 1 && order.retry.methods[0] === 'pix';
   const mmss = pixLeft != null ? `${String(Math.floor(pixLeft / 60000)).padStart(2, '0')}:${String(Math.floor((pixLeft % 60000) / 1000)).padStart(2, '0')}` : '';
 
   // just paid: the server is preparing the next page, so the thank-you page does not flash before the offer
@@ -226,10 +231,10 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="px-2 text-center">
         <p className="text-xs font-bold uppercase tracking-[2px] text-primary-dark">Pedido #{order.number}</p>
         <h1 className="mt-1 text-2xl font-bold md:text-3xl">
-          {cancelled ? 'Pedido cancelado' : live.status === 'delivered' ? 'Pedido entregue 💚' : live.status === 'shipped' ? 'Seu pedido está a caminho!' : live.paid ? fill(order.texts.paidTitle) : fill(order.texts.pendingTitle)}
+          {revive ? 'Seu Pix venceu' : cancelled ? 'Pedido cancelado' : live.status === 'delivered' ? 'Pedido entregue 💚' : live.status === 'shipped' ? 'Seu pedido está a caminho!' : live.paid ? fill(order.texts.paidTitle) : fill(order.texts.pendingTitle)}
         </h1>
         <p className="mt-1 text-sm text-muted">
-          {cancelled ? 'Se tiver alguma dúvida, fale com a gente.' : live.paid ? fill(order.texts.paidText) : fill(order.texts.pendingText)}
+          {revive ? 'Ainda quer suas peças? Gere um novo Pix com um toque.' : cancelled ? 'Se tiver alguma dúvida, fale com a gente.' : live.paid ? fill(order.texts.paidText) : fill(order.texts.pendingText)}
         </p>
       </motion.div>
 
@@ -244,7 +249,15 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
       </AnimatePresence>
 
       <Card>
-        {cancelled ? (
+        {revive ? (
+          <div className="text-center">
+            <p className="text-sm text-muted">{order.items.reduce((n, i) => n + i.quantity, 0) === 1 ? 'Sua peça continua' : 'Suas peças continuam'} aqui, pelo mesmo valor</p>
+            <p className="mt-1 text-3xl font-bold text-primary-dark">{brl(order.retry.pixTotalCents)}</p>
+            <PrimaryButton type="button" onClick={() => retry('pix')} loading={busy} className="mt-4"><QrCode className="size-5" />Gerar novo Pix</PrimaryButton>
+            <p className="mt-3 text-xs text-muted">Não precisa preencher nada de novo. Vale enquanto houver estoque.</p>
+            {actionError ? <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">{actionError}</p> : null}
+          </div>
+        ) : cancelled ? (
           <div className="flex items-start gap-3 text-red-700"><CircleAlert className="mt-0.5 size-5 shrink-0" />
             <div><p className="font-semibold">{live.status === 'refunded' ? 'Este pedido foi estornado.' : 'Este pedido foi cancelado.'}</p>
               <p className="text-sm text-red-700/80">{live.status === 'refunded' ? 'O valor volta para você conforme o meio de pagamento.'
@@ -313,15 +326,15 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
           {canRetry ? (
             <div className="mt-5 border-t border-black/5 pt-4">
               {!retryOpen ? (
-                <button type="button" onClick={() => { setRetryOpen(true); setActionError(null); }} className={cx(rejected || noPayment || pixExpired ? 'flex h-12 w-full items-center justify-center rounded-full bg-primary-dark text-sm font-bold uppercase tracking-wider text-white' : 'mx-auto block text-sm font-semibold text-primary-dark underline underline-offset-4')}>
-                  {rejected || noPayment ? 'Tentar novamente' : pixExpired ? 'Gerar novo Pix' : 'Pagar de outra forma'}
+                <button type="button" disabled={busy} onClick={() => { if (onlyPix) { retry('pix'); return; } setRetryOpen(true); setActionError(null); }} className={cx(rejected || noPayment || pixExpired ? 'flex h-12 w-full items-center justify-center rounded-full bg-primary-dark text-sm font-bold uppercase tracking-wider text-white' : 'mx-auto block text-sm font-semibold text-primary-dark underline underline-offset-4')}>
+                  {busy ? 'Gerando seu Pix…' : rejected || noPayment ? 'Tentar novamente' : pixExpired ? 'Gerar novo Pix' : 'Pagar de outra forma'}
                 </button>
               ) : (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-4">
                   <h3 className="font-bold">Escolha como pagar</h3>
                   <PaymentSelector config={order.retry} method={retryMethod} onMethod={setRetryMethod} totalPixCents={order.retry.pixTotalCents} totalCents={order.retry.totalCents}
                     maxInstallments={order.retry.maxInstallments} installments={retryInst} onInstallments={setRetryInst} cpf="" email={order.email} cardRef={cardRef} />
-                  <PrimaryButton type="button" onClick={retry} loading={busy}>
+                  <PrimaryButton type="button" onClick={() => retry()} loading={busy}>
                     Pagar {brl(retryMethod === 'pix' ? order.retry.pixTotalCents : order.retry.totalCents)}
                   </PrimaryButton>
                 </motion.div>

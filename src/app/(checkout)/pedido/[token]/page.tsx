@@ -5,6 +5,7 @@ import { db, schema } from '@/lib/db';
 import { getSettings, payableMethods } from '@/lib/settings';
 import { decrypt, maskCpf } from '@/lib/crypto';
 import { installments } from '@/lib/money';
+import { canRevive } from '@/lib/checkout/revive';
 import { paymentMessage, paymentSetup, simulatedAllowed } from '@/lib/payments';
 import { thankYouOffer } from '@/lib/offers';
 import { demoCart, offerProducts } from '@/lib/offers';
@@ -67,7 +68,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
       card: retryMethods.includes('credit_card') ? setup.card : null, pixTotalCents: pixTotal, totalCents: baseTotal,
       maxInstallments: installments(baseTotal, Math.min(settings.payments.maxInstallments, setup.cardMaxInstallments), settings.payments.minInstallmentCents)?.n ?? 1,
     },
-    whatsapp: settings.contact.whatsapp, canExchange: settings.exchanges.enabled, offer, upsell, texts,
+    whatsapp: settings.contact.whatsapp, canExchange: settings.exchanges.enabled, offer, upsell, texts, canRevive: canRevive(o) && retryMethods.includes('pix'),
   };
   return <OrderStatusClient order={view} bottom={bottom} />;
 }
@@ -88,6 +89,6 @@ async function sampleOrder(texts: ThanksTexts): Promise<OrderView> {
     payment: { pixQrCode: null, pixQrCodeBase64: null, pixExpiresAt: null, boletoUrl: null, boletoBarcode: null, boletoExpiresAt: null, installments: null, cardBrand: null, cardLast4: null, message: '' },
     trackingCode: null, trackingUrl: null,
     items: items.map((i, k) => ({ id: k, title: i.title, variantTitle: i.variantTitle, imageUrl: i.imageUrl, priceCents: i.priceCents, quantity: 1, bump: false })),
-    simulated: false, retry: { methods: [], pixDiscountPercent: 0, card: null, pixTotalCents: 0, totalCents: 0, maxInstallments: 1 }, whatsapp: s.contact.whatsapp, canExchange: false,
+    simulated: false, retry: { methods: [], pixDiscountPercent: 0, card: null, pixTotalCents: 0, totalCents: 0, maxInstallments: 1 }, whatsapp: s.contact.whatsapp, canExchange: false, canRevive: false,
   };
 }

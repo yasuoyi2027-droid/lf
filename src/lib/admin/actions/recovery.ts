@@ -2,6 +2,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, schema } from '@/lib/db';
+import { stopRecovery } from '@/lib/email/recovery';
 import { adminAction, fail } from '../action';
 
 const id = z.number().int().positive();
@@ -10,6 +11,21 @@ const c = schema.abandonedCarts;
 
 export async function markCartContactedAction(cartId: number) {
   return adminAction(async () => { await db.update(c).set({ contactedAt: new Date() }).where(eq(c.id, id.parse(cartId))); });
+}
+
+/** WhatsApp button of an unpaid Pix. */
+export async function markPixContactedAction(orderId: number) {
+  return adminAction(async user => {
+    await db.insert(schema.orderEvents).values({ orderId: id.parse(orderId), type: 'recovery', actor: user.email, message: 'Chamou a cliente no WhatsApp para terminar o pagamento', data: { kind: 'contact' } });
+  });
+}
+
+/** Takes the order off the recovery list and stops its reminders. */
+export async function archivePixAction(orderId: number) {
+  return adminAction(async user => {
+    await db.insert(schema.orderEvents).values({ orderId: id.parse(orderId), type: 'recovery', actor: user.email, message: 'Tirado da lista de recuperação', data: { kind: 'archived' } });
+    await stopRecovery(orderId);
+  }, { message: 'Tirado da lista. Ela não recebe mais lembretes deste pedido.' });
 }
 
 export async function archiveCartAction(cartId: number, archived: boolean) {

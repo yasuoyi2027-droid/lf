@@ -5,9 +5,11 @@ import 'server-only';
 import { after } from 'next/server';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
-import { releaseStock, reserveStock, type Executor, type Tx } from '@/lib/checkout/stock';
+import { InsufficientStockError, releaseStock, reserveStock, type Executor, type Tx } from '@/lib/checkout/stock';
+import { canRevive, MAX_REVIVALS } from '@/lib/checkout/revive';
 import { queueBackInStock } from '@/lib/stock-alerts';
 import { sendOrderEmail } from '@/lib/email/order-emails';
+import { hasExpiredEmail, stopRecovery } from '@/lib/email/recovery';
 import { getGateway, isGatewayId, GATEWAYS } from '@/lib/payments';
 import { queueUtmify } from '@/lib/integrations/utmify';
 import { queueOrderPurchase } from '@/lib/tracking';
@@ -93,7 +95,10 @@ export async function markOrderPaid(orderId: number, actor = 'webhook'): Promise
   queueUtmify(orderId, 'paid');
   queueOrderPurchase(orderId); // Meta CAPI / TikTok Events API / GA4 MP, event_id order_<number>_purchase (src/lib/tracking)
   await defer(async () => {
-    await sendOrderEmail('approved', orderId);
+    await Promise.all([
+      stopRecovery(orderId, { sameCustomer: true }).catch(e => console.error('[orders] parar lembretes', orderId, e)),
+      sendOrderEmail('approved', orderId),
+    ]);
     await sendOrderEmail('admin_new_order', orderId);
     await trackPurchase(changed);
   });
@@ -142,6 +147,32 @@ type CancelOpts = { refund?: boolean; reason?: string; expired?: boolean; provid
   /** filled with what this call actually did (for the admin message) */
   outcome?: CancelOutcome };
 export type CancelOutcome = { releasedStock: boolean; refunded: boolean };
+
+/**
+ * The customer wants to pay a Pix order that expired: takes the stock again and puts it back to "aguardando pagamento".
+ * The caller makes the new Pix. Throws InsufficientStockError when a piece is gone.
+ */
+export async function reviveOrder(orderId: number): Promise<boolean> {
+  return db.transaction(async tx => {
+    const o = await lockOrder(tx, orderId);
+    if (!canRevive(o)) return false;
+    const [{ n }] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from order_events where order_id = ${orderId} and type = 'recovery' and data->>'kind' = 'revived'`);
+    if (Number(n) >= MAX_REVIVALS) return false;
+    const items = await orderItems(tx, orderId);
+    // a product taken off the store must not come back through an old link
+    const gone = await tx.execute<{ title: string }>(sql`select i.title from order_items i left join products p on p.id = i.product_id left join product_variants v on v.id = i.variant_id
+      where i.order_id = ${orderId} and (p.id is null or v.id is null or p.status <> 'active')`);
+    if (gone.length) throw new InsufficientStockError(gone[0].title);
+    await reserveStock(tx, items);
+    if (o.couponCode) await couponUse(tx, o.couponCode, +1);
+    // the old code goes away with the old payment: only the new one is shown
+    const { pixQrCode: _a, pixQrCodeBase64: _b, pixExpiresAt: _c, ...paymentData } = o.paymentData;
+    await tx.update(schema.orders).set({ status: 'pending', paymentStatus: 'pending', cancelledAt: null, stockReserved: true, paymentData: { ...paymentData, pixExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() }, updatedAt: new Date() })
+      .where(eq(schema.orders.id, orderId));
+    await insertEvent(tx, orderId, 'recovery', 'A cliente voltou para pagar: pedido reaberto e estoque reservado de novo', 'cliente', { kind: 'revived' });
+    return true;
+  });
+}
 
 /** Shared cancel/expire/refund path. Releases reserved stock exactly once (orders.stock_reserved). */
 async function cancelInternal(orderId: number, actor: string, opts: CancelOpts): Promise<boolean> {
@@ -203,8 +234,14 @@ async function cancelInternal(orderId: number, actor: string, opts: CancelOpts):
   if (opts.outcome && done) { opts.outcome.releasedStock = done.released; opts.outcome.refunded = done.refunded; }
   if (done && done.released) queueBackInStock();
   if (done && done.refunded) queueUtmify(orderId, opts.providerRefunded === 'charged_back' ? 'chargedback' : 'refunded');
+  // a Pix that ran out keeps its reminders (she can pay it again with one click); any other end stops them
+  const pixRanOut = !!opts.expired && !opts.replaced && o.paymentMethod === 'pix' && !o.parentOrderId;
+  if (done && !pixRanOut) await defer(() => stopRecovery(orderId));
   if (done && !opts.silent && opts.providerRefunded !== 'charged_back') {
-    await defer(() => sendOrderEmail('cancelled', orderId, { reason: opts.reason, refunded, expired: opts.expired }));
+    await defer(async () => {
+      if (!pixRanOut) return sendOrderEmail('cancelled', orderId, { reason: opts.reason, refunded, expired: opts.expired });
+      if (!(await hasExpiredEmail(orderId))) await sendOrderEmail('pix_expired', orderId);
+    });
   }
   return !!done;
 }
@@ -273,4 +310,6 @@ export async function setOrderStatus(orderId: number, status: OrderStatus, actor
     await tx.update(schema.orders).set({ status, updatedAt: new Date() }).where(eq(schema.orders.id, orderId));
     await insertEvent(tx, orderId, 'status', `Status alterado para ${status === 'processing' ? 'Em separação' : status}`, actor);
   });
+  // only when it moves forward (going back from "enviado" is a correction, not news)
+  if (status === 'processing' && o.status === 'paid') await defer(() => sendOrderEmail('processing', orderId));
 }

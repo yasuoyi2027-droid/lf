@@ -55,7 +55,7 @@ export function AdminShell({ user, storeName, counts, chatOn, children }: ShellP
 
   const nav: NavItem[] = support ? [{ href: '/admin/atendimento/', label: 'Atendimento', icon: Headset, badge: waiting }] : [
     { href: '/admin/', label: 'Início', icon: LayoutDashboard },
-    { href: '/admin/pedidos/', label: 'Pedidos', icon: ShoppingBag, badge: counts.orders, alwaysOpen: true, children: [{ href: '/admin/rastreios/', label: 'Rastreios', badge: counts.late }, { href: '/admin/trocas/', label: 'Trocas', badge: counts.exchanges }, { href: '/admin/carrinhos/', label: 'Carrinhos', badge: counts.carts }] },
+    { href: '/admin/pedidos/', label: 'Pedidos', icon: ShoppingBag, badge: counts.orders, alwaysOpen: true, children: [{ href: '/admin/rastreios/', label: 'Rastreios', badge: counts.late }, { href: '/admin/trocas/', label: 'Trocas', badge: counts.exchanges }, { href: '/admin/carrinhos/', label: 'Recuperar vendas', badge: counts.carts }] },
     { href: '/admin/produtos/', label: 'Produtos', icon: Package, alwaysOpen: true, children: [{ href: '/admin/colecoes/', label: 'Coleções' }, { href: '/admin/avise-me/', label: 'Avise-me', badge: counts.alerts }] },
     { href: '/admin/clientes/', label: 'Clientes', icon: Users },
     { href: '/admin/marketing/', label: 'Marketing', icon: Megaphone, owner: true },
