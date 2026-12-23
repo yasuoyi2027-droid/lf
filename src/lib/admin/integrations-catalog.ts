@@ -196,7 +196,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     steps: [
       'Na Vercel, abra o projeto da loja → aba Storage.',
       'Clique em "Create Database" → Blob, dê um nome e conecte ao projeto.',
-      'Pronto: a Vercel já configura sozinha. Se preferir colar aqui, abra o Blob → ".env.local" e copie o valor de BLOB_READ_WRITE_TOKEN.',
+      'Escolha acesso Public. Pronto: a loja se conecta sozinha, sem colar nada aqui (deixe o campo abaixo vazio).',
     ],
     webhookPath: null,
     fields: [

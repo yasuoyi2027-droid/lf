@@ -5,10 +5,10 @@ import type { NextConfig } from 'next';
 const apiCsp = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
 
 // next/image only optimizes images from THIS store's Vercel Blob (not anyone's). BLOB_STORE_HOST wins; otherwise it is
-// derived from BLOB_READ_WRITE_TOKEN (vercel_blob_rw_<storeId>_…); otherwise (local dev without Blob) any Blob store.
+// derived from BLOB_STORE_ID (store_<id>) or BLOB_READ_WRITE_TOKEN (vercel_blob_rw_<storeId>_…); otherwise (local dev without Blob) any Blob store.
 function blobHost(): string {
   if (process.env.BLOB_STORE_HOST) return process.env.BLOB_STORE_HOST.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  const id = /^vercel_blob_rw_([a-z0-9]+)_/i.exec(process.env.BLOB_READ_WRITE_TOKEN || '')?.[1];
+  const id = /^(?:store_)?([a-z0-9]+)$/i.exec(process.env.BLOB_STORE_ID || '')?.[1] ?? /^vercel_blob_rw_([a-z0-9]+)_/i.exec(process.env.BLOB_READ_WRITE_TOKEN || '')?.[1];
   return id ? `${id.toLowerCase()}.public.blob.vercel-storage.com` : '*.public.blob.vercel-storage.com';
 }
 

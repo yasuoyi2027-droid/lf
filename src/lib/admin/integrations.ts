@@ -1,4 +1,5 @@
 import 'server-only';
+import { blobConnected } from './storage';
 import { eq, inArray } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { db, schema } from '@/lib/db';
@@ -35,7 +36,7 @@ export async function resolvedConfig(def: IntegrationDef) {
 }
 
 export const isConfigured = (def: IntegrationDef, values: Record<string, { value: string }>) =>
-  def.fields.filter(f => f.required).every(f => !!values[f.key]?.value);
+  (def.id === 'blob' && blobConnected()) || def.fields.filter(f => f.required).every(f => !!values[f.key]?.value);
 
 export async function getIntegrationViews(): Promise<IntegrationView[]> {
   const [savedList, tests, gateways] = await Promise.all([listSavedIntegrations(), readAdminSetting<TestLog>(TESTS_KEY, {}), listGateways().catch(() => [])]);
@@ -43,7 +44,7 @@ export async function getIntegrationViews(): Promise<IntegrationView[]> {
   return Promise.all(INTEGRATIONS.map(async def => {
     const { saved, values } = await resolvedConfig(def);
     const configured = isConfigured(def, values);
-    const viaEnv = configured && def.fields.filter(f => f.required).every(f => values[f.key]?.fromEnv);
+    const viaEnv = configured && def.fields.filter(f => f.required).every(f => values[f.key]?.fromEnv || (def.id === 'blob' && !values[f.key]?.value));
     // Integrations only configured through Vercel env vars (never saved in the panel) count as on.
     const enabled = savedIds.has(def.id) ? saved.enabled : viaEnv;
     const lastTest = tests[def.id] ?? null;
@@ -144,7 +145,7 @@ async function runTest(id: string, v: (k: string) => string): Promise<TestResult
     }
     case 'blob': {
       const { list } = await import('@vercel/blob');
-      try { await list({ token: v('token'), limit: 1 }); return { ok: true, message: 'Conectado ao Vercel Blob.' }; }
+      try { await list({ ...(v('token') ? { token: v('token') } : {}), limit: 1 }); return { ok: true, message: 'Conectado ao Vercel Blob.' }; }
       catch { return { ok: false, message: 'A Vercel recusou o token do Blob.' }; }
     }
     case 'utmify': {

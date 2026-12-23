@@ -5,9 +5,10 @@ import { mkdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { issueSignedToken } from '@vercel/blob';
+import { handleUpload, handleUploadPresigned, type HandleUploadBody, type HandleUploadPresignedBody } from '@vercel/blob/client';
 import { guardRoute } from '@/lib/admin/http';
-import { blobCredential, videoType } from '@/lib/admin/storage';
+import { blobAccess, videoType } from '@/lib/admin/storage';
 import { randomToken } from '@/lib/crypto';
 import { MAX_VIDEO_BYTES, VIDEO_TYPES } from '@/lib/admin/video';
 
@@ -15,16 +16,26 @@ import { MAX_VIDEO_BYTES, VIDEO_TYPES } from '@/lib/admin/video';
 export async function POST(req: Request) {
   const user = await guardRoute(req, { mutating: true });
   if (user instanceof Response) return user;
-  const token = await blobCredential();
-  const body = (await req.json().catch(() => null)) as HandleUploadBody | { ask: true } | null;
+  const access = await blobAccess();
+  const body = (await req.json().catch(() => null)) as HandleUploadBody | HandleUploadPresignedBody | { ask: true } | null;
   if (!body) return Response.json({ error: 'Pedido inválido.' }, { status: 400 });
-  if ('ask' in body) return !token && process.env.VERCEL ? Response.json({ error: 'Ligue o Vercel Blob em Integrações para enviar vídeos.' }, { status: 400 }) : Response.json({ blob: !!token });
-  if (!token) return Response.json({ error: 'Vercel Blob desligado.' }, { status: 400 });
+  if ('ask' in body) return !access && process.env.VERCEL ? Response.json({ error: 'Ligue o Vercel Blob em Integrações para enviar vídeos.' }, { status: 400 }) : Response.json({ blob: !!access, signed: !!access && !access.token });
+  if (!access) return Response.json({ error: 'Vercel Blob desligado.' }, { status: 400 });
+  const checkName = (pathname: string) => { if (!/^videos\/[\w-]+\.(mp4|webm|mov)$/.test(pathname)) throw new Error('Nome inválido.'); };
   try {
+    // store connected without a token: a signed address, valid only for this file name, type and size
+    if (!access.token) return Response.json(await handleUploadPresigned({
+      request: req, body: body as HandleUploadPresignedBody,
+      getSignedToken: async pathname => {
+        checkName(pathname);
+        const validUntil = Date.now() + 30 * 60_000;
+        return { token: await issueSignedToken({ pathname, operations: ['put'], allowedContentTypes: [...VIDEO_TYPES], maximumSizeInBytes: MAX_VIDEO_BYTES, validUntil }), urlOptions: { addRandomSuffix: true } };
+      },
+    }));
     return Response.json(await handleUpload({
-      token, request: req, body,
+      token: access.token, request: req, body: body as HandleUploadBody,
       onBeforeGenerateToken: async pathname => {
-        if (!/^videos\/[\w-]+\.(mp4|webm|mov)$/.test(pathname)) throw new Error('Nome inválido.');
+        checkName(pathname);
         return { allowedContentTypes: [...VIDEO_TYPES], maximumSizeInBytes: MAX_VIDEO_BYTES, addRandomSuffix: true, validUntil: Date.now() + 30 * 60_000 };
       },
     }));

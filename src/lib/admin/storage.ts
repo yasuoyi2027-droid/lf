@@ -57,7 +57,7 @@ export function imageSize(b: Buffer, type: Mime): { width: number; height: numbe
 
 export type StoredFile = { url: string; width: number | null; height: number | null };
 
-/** Validates and stores an uploaded image. Vercel Blob when its token is set (Integrações or BLOB_READ_WRITE_TOKEN), else public/uploads (dev only). */
+/** Validates and stores an uploaded image. Vercel Blob when there is one (blobAccess), else public/uploads (dev only). */
 export async function storeImage(file: unknown, folder: 'products' | 'banners' | 'collections' | 'brand' | 'pages'): Promise<StoredFile> {
   if (!(file instanceof File) || file.size === 0) fail('Nenhum arquivo enviado.');
   if (file.size > MAX_UPLOAD_BYTES) fail('A imagem é maior que 8 MB. Reduza o tamanho e tente de novo.');
@@ -67,9 +67,9 @@ export async function storeImage(file: unknown, folder: 'products' | 'banners' |
   const size = imageSize(buf, type);
   const name = `${folder}/${Date.now().toString(36)}-${randomToken(6)}.${TYPES[type]}`;
 
-  const blobToken = await blobCredential();
-  if (blobToken) {
-    const blob = await put(name, buf, { access: 'public', contentType: type, addRandomSuffix: false, token: blobToken });
+  const access = await blobAccess();
+  if (access) {
+    const blob = await put(name, buf, { access: 'public', contentType: type, addRandomSuffix: false, ...access });
     return { url: blob.url, width: size?.width ?? null, height: size?.height ?? null };
   }
   if (process.env.VERCEL) fail('Configure o Vercel Blob em Integrações para enviar imagens.');
@@ -95,7 +95,7 @@ export async function deleteStoredFileIfUnused(url: string | null | undefined) {
     )::int as n`);
   if (Number(rows[0]?.n ?? 0) > 0) return;
   try {
-    if (isBlob) { const t = await blobCredential(); if (t) await del(url, { token: t }); }
+    if (isBlob) { const access = await blobAccess(); if (access) await del(url, access); }
     else if (isLocal) await unlink(path.join(process.cwd(), 'public', url));
   } catch (e) {
     console.warn('[admin storage] could not delete', url, e);
@@ -103,8 +103,17 @@ export async function deleteStoredFileIfUnused(url: string | null | undefined) {
 }
 
 
+/** Vercel connects new Blob stores without a token: the project itself is recognized (OIDC) and only BLOB_STORE_ID exists. */
+export const blobConnected = () => !!process.env.VERCEL && !!process.env.BLOB_STORE_ID;
+
+/** How to talk to the Blob: a token, or nothing at all when the store is connected to the project. Null = no Blob. */
+export async function blobAccess(): Promise<{ token?: string } | null> {
+  const token = await blobCredential();
+  return token ? { token } : blobConnected() ? {} : null;
+}
+
 /** Blob token from Integrações (if turned on) or the env var. */
-export async function blobCredential() {
+async function blobCredential() {
   const saved = await getIntegration('blob');
   if (saved.updatedAt && !saved.enabled) return process.env.BLOB_READ_WRITE_TOKEN || undefined;
   return credential('blob', 'token', 'BLOB_READ_WRITE_TOKEN');

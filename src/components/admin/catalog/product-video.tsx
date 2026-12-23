@@ -1,7 +1,7 @@
 'use client';
 // One video per product: a file from the phone/computer or a YouTube link.
 import { useRef, useState } from 'react';
-import { upload } from '@vercel/blob/client';
+import { upload, uploadPresigned } from '@vercel/blob/client';
 import { motion } from 'motion/react';
 import { Clapperboard, Trash2, UploadCloud } from 'lucide-react';
 import { MAX_VIDEO_BYTES, VIDEO_TYPES } from '@/lib/admin/video';
@@ -34,11 +34,11 @@ export function ProductVideoField({ value, onChange }: { value: string | null; o
     setProgress(0.01);
     try {
       const r = await fetch('/admin/produtos/video/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ask: true }) });
-      const d = (await r.json().catch(() => ({}))) as { blob?: boolean; error?: string };
+      const d = (await r.json().catch(() => ({}))) as { blob?: boolean; signed?: boolean; error?: string };
       if (!r.ok) throw new Error(d.error || 'Não foi possível enviar o vídeo.');
       const ext = f.type === 'video/webm' ? 'webm' : f.type === 'video/quicktime' ? 'mov' : 'mp4';
       onChange(d.blob
-        ? (await upload(`videos/produto.${ext}`, f, { access: 'public', handleUploadUrl: '/admin/produtos/video/', contentType: f.type, onUploadProgress: e => setProgress(e.percentage / 100) })).url
+        ? (await (d.signed ? uploadPresigned : upload)(`videos/produto.${ext}`, f, { access: 'public', handleUploadUrl: '/admin/produtos/video/', contentType: f.type, onUploadProgress: e => setProgress(e.percentage / 100) })).url
         : await putLocal(f, setProgress));
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível enviar o vídeo.'); }
     setProgress(null);
