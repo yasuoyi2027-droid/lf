@@ -35,7 +35,7 @@ export default async function OffersPage() {
       </div>
 
       <Card padded={false} className="mt-4 lg:mt-5">
-        <div className="px-4 pt-4 sm:px-5 sm:pt-5"><CardTitle description="Leve 3 por um preço, leve 3 e pague 2, desconto por quantidade. Entram sozinhas no carrinho.">Promoções por quantidade</CardTitle></div>
+        <div className="px-4 pt-4 sm:px-5 sm:pt-5"><CardTitle description="Leve 3 por um preço, leve 3 e pague 2, desconto por quantidade. Aparecem na página do produto, e cada produto pode ter a sua.">Promoções por quantidade</CardTitle></div>
         {!promos.length ? (
           <EmptyState compact icon={Tag} title="Nenhuma promoção ainda" description="Escolha as coleções ou os produtos, quantas peças e o preço."
             action={<Link href="/admin/ofertas/promocao/nova/" className={btn('primary')}><Plus className="h-4 w-4" /> Criar promoção</Link>} />
@@ -49,7 +49,7 @@ export default async function OffersPage() {
                   <Link href={`/admin/ofertas/promocao/${p.id}/`} className="group flex min-w-0 flex-1 items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="truncate text-sm font-semibold text-gray-900 group-hover:underline">{p.name}</b><Badge tone={st.tone}>{st.label}</Badge></span>
-                      <span className="mt-0.5 block text-[13px] text-gray-500">{promoRule(p)} {p.scope === 'all' ? 'Loja toda.' : p.scope === 'products' ? `${n(p.productIds.length, 'produto', 'produtos')}.` : `${n(p.collectionIds.length, 'coleção', 'coleções')}.`}{p.endsAt ? ` Até ${fmtDay(p.endsAt)}.` : ''}</span>
+                      <span className="mt-0.5 block text-[13px] text-gray-500">{promoRule(p, p.kit.sameProduct)} {p.scope === 'all' ? 'Loja toda.' : p.scope === 'products' ? `${n(p.productIds.length, 'produto', 'produtos')}.` : `${n(p.collectionIds.length, 'coleção', 'coleções')}.`}{p.endsAt ? ` Até ${fmtDay(p.endsAt)}.` : ''}</span>
                     </span>
                     {p.orders > 0 && <span className="hidden shrink-0 text-right text-[13px] sm:block"><b className="block tabular-nums text-gray-900">{brl(p.revenue)}</b><span className="text-xs text-gray-500">{n(p.orders, 'pedido', 'pedidos')}</span></span>}
                     <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />

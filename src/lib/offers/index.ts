@@ -9,7 +9,7 @@ import { randomInt } from 'node:crypto';
 import { getSettings } from '@/lib/settings';
 import type { CartItem } from '@/lib/cart/store';
 import type { EnginePromo } from './engine';
-import type { BumpView, OfferProduct } from './types';
+import { KIT_DEFAULTS, kitText, type BumpView, type KitConfig, type KitView, type OfferProduct } from './types';
 
 export type PromotionRow = typeof schema.promotions.$inferSelect;
 
@@ -30,20 +30,43 @@ export async function promoProductIds(p: Pick<PromotionRow, 'scope' | 'collectio
 
 export const promoLive = (p: Pick<PromotionRow, 'isActive' | 'startsAt' | 'endsAt'>, now = new Date()) => p.isActive && (!p.startsAt || p.startsAt <= now) && (!p.endsAt || p.endsAt > now);
 
+const RANK = { products: 0, collections: 1, all: 2 } as const;
+
 /** Promotions valid now. Cached per request. */
-export const activePromos = cache(async (): Promise<(EnginePromo & { endsAt: Date | null })[]> => {
+export const activePromos = cache(async (): Promise<(EnginePromo & { kit: KitConfig; endsAt: Date | null })[]> => {
   const now = new Date();
+  const { kits } = (await getSettings()).offers;
   const t = schema.promotions;
   const rows = await db.select().from(t).where(and(eq(t.isActive, true), or(isNull(t.startsAt), lte(t.startsAt, now)), or(isNull(t.endsAt), gt(t.endsAt, now)))).orderBy(asc(t.id));
   return Promise.all(rows.map(async r => {
     const ids = await promoProductIds(r);
-    return { id: r.id, name: r.name, kind: r.kind, qty: r.qty, value: r.value, maxTimes: r.maxTimes, productIds: ids ? new Set(ids) : null, href: r.scope === 'all' ? '/produtos/' : `/oferta/${r.id}/`, endsAt: r.endsAt };
+    const kit = { ...KIT_DEFAULTS, ...kits[r.id] };
+    return { id: r.id, name: r.name, kind: r.kind, qty: r.qty, value: r.value, maxTimes: r.maxTimes, productIds: ids ? new Set(ids) : null, sameProduct: kit.sameProduct, rank: RANK[r.scope], kit, endsAt: r.endsAt };
   }));
 });
 
-/** For the badges on product cards and pages (serializable). */
-export async function promoTags(): Promise<{ id: number; label: string; href: string; productIds: number[] | null }[]> {
-  return (await activePromos()).map(p => ({ id: p.id, label: p.name, href: p.href, productIds: p.productIds ? [...p.productIds] : null }));
+/** For the labels on product cards (serializable). The offer made for the product comes before the one of the whole store. */
+export async function promoTags(): Promise<{ id: number; label: string; productIds: number[] | null }[]> {
+  return (await activePromos()).filter(p => p.kit.onCards).sort((a, b) => (a.rank ?? 2) - (b.rank ?? 2)).map(p => ({ id: p.id, label: p.name, productIds: p.productIds ? [...p.productIds] : null }));
+}
+
+/** Kit boxes of a product page. A product with an offer of its own does not show the general one: one message at a time. */
+export async function kitsFor(productId: number): Promise<KitView[]> {
+  const mine = (await activePromos()).filter(p => !p.productIds || p.productIds.has(productId));
+  const top = Math.min(...mine.map(p => p.rank ?? 2));
+  return Promise.all(mine.filter(p => (p.rank ?? 2) === top).sort((a, b) => a.qty - b.qty || a.id - b.id).slice(0, 3).map(async p => {
+    const counts = (id: number) => !p.productIds || p.productIds.has(id);
+    let products: OfferProduct[] = [];
+    if (!p.sameProduct && p.kit.productIds.length) products = await offerProducts(p.kit.productIds.filter(counts));
+    else if (!p.sameProduct) {
+      const [own, others] = await Promise.all([offerProducts([productId]), autoPicks([productId], 11, p.productIds)]);
+      products = (own[0]?.variants.length ?? 0) > 1 ? [...own, ...others] : [...others, ...own]; // the same piece in another color comes first
+    }
+    return {
+      id: p.id, name: p.name, title: p.kit.title || p.name, text: p.kit.text || kitText({ ...p, sameProduct: p.kit.sameProduct }), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes,
+      sameProduct: p.kit.sameProduct, endsAt: p.endsAt?.toISOString() ?? null, countIds: p.productIds ? [...p.productIds] : null, products,
+    };
+  }));
 }
 
 /** Products (in the given order) with their variants in stock; sold-out and inactive ones are dropped. */
@@ -69,7 +92,8 @@ export async function offerProducts(ids: number[]): Promise<OfferProduct[]> {
 }
 
 /** Automatic picks: first what completes a promotion of the cart, then the same collections, then the best sellers. */
-async function autoPicks(inCart: number[], limit: number): Promise<OfferProduct[]> {
+async function autoPicks(inCart: number[], limit: number, only: Set<number> | null = null): Promise<OfferProduct[]> {
+  if (only && ![...only].some(i => !inCart.includes(i))) return [];
   const cart = new Set(inCart);
   const promos = (await activePromos()).filter(p => p.productIds && inCart.some(i => p.productIds!.has(i)));
   const inPromo = promos.flatMap(p => [...p.productIds!]);
@@ -77,6 +101,7 @@ async function autoPicks(inCart: number[], limit: number): Promise<OfferProduct[
     select p.id from products p
     where p.status = 'active' and exists (select 1 from product_variants v where v.product_id = p.id and (not v.track_stock or v.stock > 0))
       ${inCart.length ? sql`and p.id not in (${sql.join(inCart.map(i => sql`${i}`), sql`, `)})` : sql``}
+      ${only ? sql`and p.id in (${sql.join([...only].map(i => sql`${i}`), sql`, `)})` : sql``}
     order by
       ${inPromo.length ? sql`(p.id in (${sql.join(inPromo.map(i => sql`${i}`), sql`, `)})) desc,` : sql``}
       (select coalesce(sum(oi.quantity), 0) from order_items oi join orders o on o.id = oi.order_id and o.paid_at is not null where oi.product_id = p.id) desc,

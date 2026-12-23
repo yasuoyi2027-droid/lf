@@ -1,14 +1,15 @@
 'use client';
 // Product editor, Shopify-like: details, photos, price, stock and variations on the left; status, collections, Google on the right.
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Check, Copy, Eye, EyeOff, Search, Trash2, X } from 'lucide-react';
+import { Archive, Check, Copy, Eye, EyeOff, Plus, Search, Trash2, X } from 'lucide-react';
 import { deleteProductsAction, duplicateProductAction, saveProductAction, type ProductInput } from '@/lib/admin/actions/products';
 import type { CollectionChoice } from '@/lib/admin/catalog/queries';
 import { slugify } from '@/lib/admin/format';
 import { brl, discountPercent } from '@/lib/money';
-import { cx, inputCls } from '../ui/basic';
+import { Badge, btn, cx, inputCls } from '../ui/basic';
 import { Button, Checkbox, useRunAction } from '../ui/controls';
 import { useConfirm, useToast } from '../ui/feedback';
 import { ChipsInput, MoneyInput, RichText } from '../ui/editors';
@@ -27,7 +28,7 @@ export type EditorProduct = Omit<ProductInput, 'images' | 'options'> & { images:
 const stripHtml = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const EMPTY_VARIANT: Variant = { optionValues: [], sku: null, priceCents: 0, compareAtCents: null, stock: 0, trackStock: true, weightGrams: null, imageUrl: null };
 
-export function ProductEditor({ initial, collections, products, storeName }: { initial: EditorProduct; collections: CollectionChoice[]; products: PickerProduct[]; storeName: string }) {
+export function ProductEditor({ initial, collections, products, storeName, offers = [] }: { /** promotions this product takes part in */ offers?: { id: number; name: string; on: boolean; where: string }[]; initial: EditorProduct; collections: CollectionChoice[]; products: PickerProduct[]; storeName: string }) {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -199,6 +200,17 @@ export function ProductEditor({ initial, collections, products, storeName }: { i
           <Section title="Coleções" help="Em quais categorias do menu este produto aparece.">
             <CollectionsPicker all={collections} value={p.collectionIds} onChange={v => set('collectionIds', v)} />
           </Section>
+
+          {initial.id && (
+            <Section title="Promoções" help="“Leve 3 por…” que aparece na página deste produto.">
+              {offers.length > 0 && (
+                <ul className="mb-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+                  {offers.map(o => <li key={o.id}><Link href={`/admin/ofertas/promocao/${o.id}/`} className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px] hover:bg-gray-50"><span className="min-w-0"><b className="block truncate font-medium text-gray-900">{o.name}</b><span className="text-xs text-gray-500">{o.where}</span></span><Badge tone={o.on ? 'green' : 'gray'}>{o.on ? 'Ligada' : 'Desligada'}</Badge></Link></li>)}
+                </ul>
+              )}
+              <Link href={`/admin/ofertas/promocao/nova/?produto=${initial.id}`} className={btn('secondary', 'sm')}><Plus className="h-4 w-4" /> Criar oferta só deste produto</Link>
+            </Section>
+          )}
 
           <Section title="Palavras para a busca" help="Ajudam a cliente a achar o produto na busca da loja. Opcional.">
             <ChipsInput value={p.tags} onChange={v => set('tags', v)} placeholder="Ex.: linho, verão" lower />

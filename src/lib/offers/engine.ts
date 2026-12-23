@@ -5,7 +5,11 @@ import { goalLabel, pieces, type BarState, type Goal, type OfferSettings, type P
 export type EnginePromo = {
   id: number; name: string; kind: PromoKind; qty: number; value: number; maxTimes: number | null;
   /** null = every product */
-  productIds: Set<number> | null; href: string;
+  productIds: Set<number> | null;
+  /** every piece of a set must be of the same product */
+  sameProduct?: boolean;
+  /** 0 = made for chosen products, 1 = collections, 2 = whole store. The most specific one goes first */
+  rank?: number;
 };
 export type EngineLine = { productId: number; priceCents: number; quantity: number };
 
@@ -18,37 +22,44 @@ export function setDiscount(p: Pick<EnginePromo, 'kind' | 'qty' | 'value'>, pric
 }
 
 /**
- * Applies the promotions. Each piece counts for one promotion only; bigger sets go first ("leve 3" before "leve 2").
+ * Applies the promotions. Each piece counts for one promotion only; bigger sets go first ("leve 3" before "leve 2") and,
+ * between equal sizes, the one made for that product goes before the one of the whole store.
  * Sets are made from the most expensive pieces, which is the best result for the customer.
  */
 export function applyPromos(lines: EngineLine[], promos: EnginePromo[]): PromoState[] {
-  let pool = lines.flatMap(l => Array.from({ length: l.quantity }, () => ({ productId: l.productId, price: l.priceCents }))).sort((a, b) => b.price - a.price);
+  type Unit = { productId: number; price: number };
+  let pool: Unit[] = lines.flatMap(l => Array.from({ length: l.quantity }, () => ({ productId: l.productId, price: l.priceCents }))).sort((a, b) => b.price - a.price);
   const out: PromoState[] = [];
-  for (const p of [...promos].sort((a, b) => b.qty - a.qty || a.id - b.id)) {
+  for (const p of [...promos].sort((a, b) => b.qty - a.qty || (a.rank ?? 2) - (b.rank ?? 2) || a.id - b.id)) {
     const mine = pool.filter(u => !p.productIds || p.productIds.has(u.productId));
-    const have = mine.length;
-    let times = 0, discountCents = 0;
-    const used = new Set<object>();
-    if (p.kind === 'percent') {
-      // "leve 3 ou mais": every eligible piece gets the discount once there are enough
-      if (have >= p.qty) {
-        const take = p.maxTimes ? mine.slice(0, p.maxTimes * p.qty) : mine;
-        times = 1; discountCents = setDiscount(p, take.map(u => u.price)); take.forEach(u => used.add(u));
+    // one group with everything, or one per product
+    const groups = p.sameProduct ? [...new Set(mine.map(u => u.productId))].map(id => mine.filter(u => u.productId === id)) : [mine];
+    let times = 0, discountCents = 0, need = p.qty;
+    const used = new Set<Unit>();
+    for (const g of groups) {
+      const left = () => (p.maxTimes ?? Infinity) - times;
+      let taken = 0;
+      if (p.kind === 'percent') {
+        // "leve 3 ou mais": every eligible piece gets the discount once there are enough
+        if (g.length >= p.qty && left() > 0) {
+          const take = p.maxTimes ? g.slice(0, left() * p.qty) : g;
+          times += p.maxTimes ? Math.floor(take.length / p.qty) : 1;
+          discountCents += setDiscount(p, take.map(u => u.price)); take.forEach(u => used.add(u)); taken = take.length;
+        }
+      } else {
+        while (left() > 0 && g.length - taken >= p.qty) {
+          const set = g.slice(taken, taken + p.qty);
+          const d = setDiscount(p, set.map(u => u.price));
+          if (d <= 0) break; // the set would cost more than the pieces: leave them at the normal price
+          times++; discountCents += d; set.forEach(u => used.add(u)); taken += p.qty;
+        }
       }
-    } else {
-      const sets = Math.min(Math.floor(have / p.qty), p.maxTimes ?? Infinity);
-      for (let i = 0; i < sets; i++) {
-        const set = mine.slice(i * p.qty, (i + 1) * p.qty);
-        const d = setDiscount(p, set.map(u => u.price));
-        if (d <= 0) break; // the set would cost more than the pieces: leave them at the normal price
-        times++; discountCents += d; set.forEach(u => used.add(u));
-      }
+      const rest = g.length - taken;
+      need = Math.min(need, p.kind === 'percent' ? Math.max(0, p.qty - g.length) : rest >= p.qty ? 0 : p.qty - rest);
     }
     if (used.size) pool = pool.filter(u => !used.has(u));
-    const full = p.maxTimes != null && times >= p.maxTimes;
-    const rest = have - used.size;
-    const need = p.kind === 'percent' ? Math.max(0, p.qty - have) : full || (rest >= p.qty) ? 0 : p.qty - rest;
-    out.push({ id: p.id, name: p.name, qty: p.qty, have, times, need, discountCents, href: p.href });
+    if (p.maxTimes != null && times >= p.maxTimes) need = 0;
+    out.push({ id: p.id, name: p.name, qty: p.qty, have: mine.length, times, need, discountCents });
   }
   return out;
 }
@@ -60,7 +71,7 @@ const missingFor = (basis: OfferSettings['bar']['basis'], left: number, g: Goal)
 export function barAgainst(state: BarState, bar: OfferSettings['bar'], cartCents: number, winner: { name: string; cents: number }): BarState {
   const next = [...bar.goals].sort((a, b) => a.at - b.at)
     .find(g => g.at > state.current && (g.reward === 'free_shipping' || (g.reward === 'percent' ? Math.round((cartCents * g.value) / 100) : g.value) > winner.cents));
-  return { ...state, done: false, message: next ? missingFor(bar.basis, next.at - state.current, next) : `${winner.name} já dá um desconto maior: ${brl(winner.cents)}` };
+  return { ...state, done: false, message: next ? missingFor(bar.basis, next.at - state.current, next) : `${winner.name}: você economiza ${brl(winner.cents)}` };
 }
 
 export function barState(bar: OfferSettings['bar'], current: number): { state: BarState | null; reached: Goal[] } {

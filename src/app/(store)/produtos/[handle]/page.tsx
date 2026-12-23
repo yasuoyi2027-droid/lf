@@ -5,6 +5,7 @@ import { seoTitle, getComplements, getLook, getProductByHandle, getRelated, prod
 import { ProductSkeleton } from '@/components/store/Skeletons';
 import { getProductReviews } from '@/lib/reviews';
 import { getSettings } from '@/lib/settings';
+import { kitsFor } from '@/lib/offers';
 import { Crumbs } from '@/components/store/ListingView';
 import { ProductView } from '@/components/store/ProductView';
 import { ProductCarousel } from '@/components/store/HomeBits';
@@ -12,6 +13,9 @@ import { ShopTheLook } from '@/components/store/ShopTheLook';
 import { RecentlyViewed } from '@/components/store/Favorites';
 import { Reviews } from '@/components/store/Reviews';
 import { tidyTitle } from '@/lib/colors';
+import { parseDescription, summary } from '@/lib/description';
+import { BuyExtras } from '@/components/store/BuyExtras';
+import { ProductDetails } from '@/components/store/ProductDetails';
 import { sanitizeHtml, stripHtml } from '@/components/store/sanitize';
 import { HomeSections } from '@/components/store/sections/HomeSections';
 import { getStoreTheme } from '@/lib/theme/store';
@@ -21,7 +25,8 @@ type Params = { params: Promise<{ handle: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await getProductByHandle((await params).handle);
   if (!p) return { title: 'Produto não encontrado' };
-  const description = p.seoDescription || stripHtml(p.descriptionHtml).slice(0, 160);
+  const details = parseDescription(p.descriptionHtml);
+  const description = p.seoDescription || (details ? summary(details, tidyTitle(p.title)) : stripHtml(p.descriptionHtml)).slice(0, 200);
   const img = p.images[0];
   return {
     title: await seoTitle(p.seoTitle, p.title),
@@ -39,16 +44,17 @@ export default async function ProductPage({ params }: Params) {
 }
 
 async function ProductBody({ p }: { p: ProductDetail }) {
-  const [trail, summary, related, complements, look, s, { doc, preview }] = await Promise.all([productTrail(p), getProductReviews(p.id), getRelated(p), getComplements(p), getLook(p), getSettings(), getStoreTheme()]);
+  const [trail, reviews, related, complements, look, s, { doc, preview }] = await Promise.all([productTrail(p), getProductReviews(p.id), getRelated(p), getComplements(p), getLook(p), getSettings(), getStoreTheme()]);
+  const details = parseDescription(p.descriptionHtml);
   const t = doc.templates.product; // Personalizar loja → Página do produto
-  const trust = t.showTrust ? [t.trust1, t.trust2, t.trust3].filter((x): x is string => typeof x === 'string' && !!x.trim()) : [];
+  const kits = t.showPromos !== false ? await kitsFor(p.id) : [];
   const site = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, '');
   const abs = (u: string) => (/^https?:\/\//.test(u) ? u : site + u); // images can already be absolute (Vercel Blob)
   const cheapest = p.variants.reduce((a, b) => (b.priceCents < a.priceCents ? b : a));
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.title, url: `${site}/produtos/${p.handle}/`,
     image: p.images.slice(0, 6).map(i => abs(i.url)),
-    description: stripHtml(p.descriptionHtml).slice(0, 500), brand: { '@type': 'Brand', name: p.vendor?.trim() || s.store.name },
+    description: details ? summary(details, tidyTitle(p.title)) : stripHtml(p.descriptionHtml).slice(0, 500), brand: { '@type': 'Brand', name: p.vendor?.trim() || s.store.name },
     sku: String(p.id),
     offers: {
       '@type': 'AggregateOffer', priceCurrency: 'BRL', lowPrice: (cheapest.priceCents / 100).toFixed(2),
@@ -57,9 +63,9 @@ async function ProductBody({ p }: { p: ProductDetail }) {
     },
   };
   // only what customers wrote here: imported reviews never go to Google
-  if (summary.own.count > 0) {
-    jsonLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: summary.own.avg, reviewCount: summary.own.count, bestRating: 5, worstRating: 1 };
-    jsonLd.review = summary.items.filter(r => !r.source).slice(0, 5).map(r => ({
+  if (reviews.own.count > 0) {
+    jsonLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: reviews.own.avg, reviewCount: reviews.own.count, bestRating: 5, worstRating: 1 };
+    jsonLd.review = reviews.items.filter(r => !r.source).slice(0, 5).map(r => ({
       '@type': 'Review', author: { '@type': 'Person', name: r.name }, datePublished: r.createdAt.slice(0, 10), reviewBody: r.body,
       reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
     }));
@@ -71,18 +77,19 @@ async function ProductBody({ p }: { p: ProductDetail }) {
       <ProductView
         p={{ id: p.id, handle: p.handle, title: p.title, images: p.images, options: p.options, variants: p.variants, sizeTable: p.sizeTable, video: p.video }}
         crumbs={<Crumbs items={crumbs} />}
-        rating={summary.count ? { avg: summary.avg, count: summary.count } : null}
-        showShipping={t.showShipping !== false} trust={trust}
+        rating={reviews.count ? { avg: reviews.avg, count: reviews.count } : null}
+        showShipping={t.showShipping !== false} extras={<BuyExtras t={t} shipping={s.shipping} />} kits={kits}
       />
       <div className="desc-wrap" id="descricao">
         <div className="desc-card">
           <h2>{String(t.descriptionTitle || 'Descrição')}</h2>
-          <div className="desc" dangerouslySetInnerHTML={{ __html: sanitizeHtml(p.descriptionHtml) }} />
+          {details && t.tidyDescription !== false ? <ProductDetails d={details} title={p.title} />
+            : <div className="desc" dangerouslySetInnerHTML={{ __html: sanitizeHtml(p.descriptionHtml) }} />}
         </div>
         {t.showShare !== false && <Share url={`${site}/produtos/${p.handle}/`} title={p.title} image={p.images[0]?.url ? abs(p.images[0].url) : ''} />}
       </div>
       {t.showLook !== false && look.length > 0 && <ShopTheLook title={String(t.lookTitle || 'Compre o look')} products={[p, ...look].map(x => ({ id: x.id, handle: x.handle, title: x.title, images: x.images, options: x.options, variants: x.variants }))} />}
-      {t.showReviews !== false && <Reviews productId={p.id} summary={summary} />}
+      {t.showReviews !== false && <Reviews productId={p.id} summary={reviews} />}
       {t.showRelated !== false && <ProductCarousel title={String(t.relatedTitle || 'Produtos relacionados')} products={related} dark />}
       {t.showComplements !== false && <ProductCarousel title={String(t.complementsTitle || 'Para comprar com esse produto')} products={complements} dark />}
       {t.showSeen !== false && <RecentlyViewed key={p.id} productId={p.id} />}

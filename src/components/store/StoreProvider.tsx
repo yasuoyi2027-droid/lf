@@ -9,8 +9,8 @@ export type StoreConfig = { maxInstallments: number; minInstallmentCents: number
   /** live chat on: "Atendimento" opens it */
   chat: boolean;
   offers: { couponInCart: boolean; recs: boolean };
-  /** active promotions, for the labels on cards and product pages (productIds null = every product) */
-  promos: { id: number; label: string; href: string; productIds: number[] | null }[];
+  /** promotions with a label on the product cards (productIds null = every product) */
+  promos: { id: number; label: string; productIds: number[] | null }[];
 };
 type Ctx = StoreConfig & {
   inst: (cents: number) => { n: number; eachCents: number } | null;

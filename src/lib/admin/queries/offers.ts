@@ -3,7 +3,8 @@ import 'server-only';
 import { desc, eq, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { offerProducts } from '@/lib/offers';
-import type { OfferProduct } from '@/lib/offers/types';
+import { KIT_DEFAULTS, type KitConfig, type OfferProduct } from '@/lib/offers/types';
+import { getSettings } from '@/lib/settings';
 import type { PromotionInput } from '../offer-utils';
 
 const ymd = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d) : null);
@@ -11,22 +12,23 @@ const PAID = sql.raw(`o.paid_at is not null and o.status not in ('cancelled','re
 
 export type PromotionListRow = PromotionInput & { id: number; orders: number; revenue: number; given: number };
 
-export function promotionInput(p: typeof schema.promotions.$inferSelect): PromotionInput & { id: number } {
+export function promotionInput(p: typeof schema.promotions.$inferSelect, kit?: Partial<KitConfig>): PromotionInput & { id: number } {
   return {
     id: p.id, name: p.name, kind: p.kind, qty: p.qty, value: p.value, scope: p.scope, collectionIds: p.collectionIds, productIds: p.productIds,
-    maxTimes: p.maxTimes, bannerUrl: p.bannerUrl, bannerMobileUrl: p.bannerMobileUrl, startsAt: ymd(p.startsAt), endsAt: ymd(p.endsAt), isActive: p.isActive,
+    maxTimes: p.maxTimes, bannerUrl: p.bannerUrl, bannerMobileUrl: p.bannerMobileUrl, startsAt: ymd(p.startsAt), endsAt: ymd(p.endsAt), isActive: p.isActive, kit: { ...KIT_DEFAULTS, ...kit },
   };
 }
 
 export async function listPromotions(): Promise<PromotionListRow[]> {
-  const [rows, res] = await Promise.all([
+  const [{ offers: { kits } }, rows, res] = await Promise.all([
+    getSettings(),
     db.select().from(schema.promotions).orderBy(desc(schema.promotions.isActive), desc(schema.promotions.id)),
     db.execute<{ id: number; orders: number; revenue: string; given: string }>(sql`
       select (d->>'id')::int id, count(distinct o.id)::int orders, sum(o.total_cents)::bigint revenue, sum((d->>'cents')::int)::bigint given
       from orders o, jsonb_array_elements(o.discounts) d where ${PAID} and d->>'kind' = 'promo' and d->>'id' is not null group by 1`),
   ]);
   const by = new Map([...res].map(r => [Number(r.id), r]));
-  return rows.map(p => { const r = by.get(p.id); return { ...promotionInput(p), orders: r?.orders ?? 0, revenue: Number(r?.revenue ?? 0), given: Number(r?.given ?? 0) }; });
+  return rows.map(p => { const r = by.get(p.id); return { ...promotionInput(p, kits[p.id]), orders: r?.orders ?? 0, revenue: Number(r?.revenue ?? 0), given: Number(r?.given ?? 0) }; });
 }
 
 export type OfferResults = {

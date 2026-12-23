@@ -75,7 +75,7 @@ export function CartDrawer({ top, bottom, demo }: { top?: React.ReactNode; botto
                     <div className="mb-1 grid gap-2.5">
                       {top}
                       {of?.bar && <GoalBar bar={of.bar} />}
-                      {of?.promos.map(p => <PromoCard key={p.id} p={p} onNavigate={close} />)}
+                      {of?.promos.map(p => <PromoCard key={p.id} p={p} />)}
                     </div>
                   )}
                   <AnimatePresence initial={false}>

@@ -4,7 +4,7 @@ export type SizeTable = { sizes: string[]; rows: { label: string; cells: string[
 
 // the imported descriptions write accents as entities (&ccedil; &Uacute;)
 const MARK: Record<string, string> = { acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', uml: '\u0308', cedil: '\u0327' };
-const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil);/gi, (_, l: string, m: string) => (l + MARK[m.toLowerCase()]).normalize('NFC'))
+export const plainText = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&([a-z])(acute|grave|circ|tilde|uml|cedil);/gi, (_, l: string, m: string) => (l + MARK[m.toLowerCase()]).normalize('NFC'))
   .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
 /** "Tam P/M", "TAM. gg", "ÚNICO" → "P/M", "GG", "U" */
 export const sizeKey = (s: string) => {
@@ -18,7 +18,7 @@ const tidy = (c: string) => c.replace(/(\d+(?:[.,]\d+)?)\s*c?m\b/gi, '$1 cm').re
 
 export function parseSizeTable(html: string): SizeTable | null {
   for (const t of html.match(/<table[\s\S]*?<\/table>/gi) ?? []) {
-    const rows = (t.match(/<tr[\s\S]*?<\/tr>/gi) ?? []).map(r => (r.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(text));
+    const rows = (t.match(/<tr[\s\S]*?<\/tr>/gi) ?? []).map(r => (r.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map(plainText));
     const head = rows.find(r => r.filter(isSize).length > 0 && r.every((c, i) => i === 0 || !c || isSize(c)));
     if (!head) continue;
     const cols = head.map((c, i) => ({ c, i })).filter(x => isSize(x.c));

@@ -161,7 +161,8 @@ export async function priceCart(input: Input): Promise<Pricing> {
   const subtotalCents = lines.reduce((n, l) => n + l.priceCents * l.quantity, 0);
 
   /* ---------- offers: "leve 3 por X", cart bar and coupon ---------- */
-  const promos = cartLines.length ? applyPromos(cartLines, await activePromos()) : [];
+  const active = cartLines.length ? await activePromos() : [];
+  const promos = applyPromos(cartLines, active);
   let promoCents = promos.reduce((n, p) => n + p.discountCents, 0);
   const pieceCount = cartLines.reduce((n, l) => n + l.quantity, 0);
   const { state: bar, reached } = barState(settings.offers.bar, settings.offers.bar.basis === 'pieces' ? pieceCount : cartCents);
@@ -187,16 +188,17 @@ export async function priceCart(input: Input): Promise<Pricing> {
     if (winner !== 'goal' && goal.cents > 0) { goal = { cents: 0, goal: null }; goalLost = true; }
     note = 'Os descontos não somam: aplicamos o maior para você.';
   }
+  const won = promos.filter(p => p.discountCents > 0);
   // the bar never leaves the screen: while another discount is worth more, it says so instead of promising a smaller prize
   const shownBar = !bar || settings.offers.stack ? bar
     : couponDiscountCents > 0 ? barAgainst(bar, settings.offers.bar, cartCents, { name: 'Seu cupom', cents: couponDiscountCents })
-    : promoCents > 0 ? barAgainst(bar, settings.offers.bar, cartCents, { name: 'A promoção', cents: promoCents }) : bar;
+    : promoCents > 0 ? barAgainst(bar, settings.offers.bar, cartCents, { name: won.length === 1 ? won[0].name : 'Promoções', cents: promoCents }) : bar;
   const discounts: CartOffers['discounts'] = [
-    ...(promoCents ? promos.filter(p => p.discountCents > 0).map(p => ({ kind: 'promo' as const, id: p.id, label: p.times > 1 ? `${p.name} (${p.times}x)` : p.name, cents: p.discountCents })) : []),
+    ...(promoCents ? won.map(p => ({ kind: 'promo' as const, id: p.id, label: p.times > 1 && active.find(a => a.id === p.id)?.kind !== 'percent' ? `${p.name} (${p.times}x)` : p.name, cents: p.discountCents })) : []),
     ...(goal.goal && goal.cents ? [{ kind: 'goal' as const, label: `Prêmio do carrinho: ${goalLabel(goal.goal)}`, cents: goal.cents }] : []),
     ...(coupon && couponDiscountCents ? [{ kind: 'coupon' as const, label: `Cupom ${coupon.code}`, cents: couponDiscountCents }] : []),
   ];
-  const offers: CartOffers = { bar: shownBar, promos: shownPromos, discounts, note, earned: goalLost && !goalFreeShipping ? 0 : reached.length, confetti: settings.offers.confetti };
+  const offers: CartOffers = { bar: shownBar, promos: shownPromos.filter(p => active.find(a => a.id === p.id)?.kit.inCart), discounts, note, earned: goalLost && !goalFreeShipping ? 0 : reached.length, confetti: settings.offers.confetti };
   const goodsDiscountCents = Math.min(subtotalCents, promoCents + goal.cents + couponDiscountCents);
 
   let shippingOptions: QuotedOption[] = [];

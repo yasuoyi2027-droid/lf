@@ -51,7 +51,7 @@ export type ThemeDoc = { version: 1; global: ThemeGlobal; home: Section[]; areas
 /* ---------------- field + section definitions (drive the editor forms) ---------------- */
 
 export type FieldKind =
-  | 'text' | 'textarea' | 'richtext' | 'image' | 'color' | 'toggle' | 'range' | 'segmented' | 'link' | 'collection' | 'products' | 'video' | 'icon' | 'datetime';
+  | 'text' | 'textarea' | 'richtext' | 'image' | 'color' | 'toggle' | 'range' | 'segmented' | 'link' | 'collection' | 'products' | 'video' | 'icon' | 'datetime' | 'chips';
 
 export type Field = {
   key: string;
@@ -88,6 +88,16 @@ export type SectionDef = {
   /** which settings key holds the visible title (tree label) */
   titleKey?: string;
 };
+
+/** Payment pictures of the product page (public/payment/icone). */
+export const PAY_ICONS = [
+  { value: 'visa', label: 'Visa' }, { value: 'mastercard', label: 'Mastercard' }, { value: 'hipercard', label: 'Hipercard' }, { value: 'elo', label: 'Elo' },
+  { value: 'amex', label: 'American Express' }, { value: 'diners', label: 'Diners' }, { value: 'pix', label: 'Pix' }, { value: 'boleto', label: 'Boleto' },
+];
+export const REGIONS = [
+  { key: 'N', label: 'Prazo para o Norte', states: 'AC AM AP PA RO RR TO' }, { key: 'NE', label: 'Prazo para o Nordeste', states: 'AL BA CE MA PB PE PI RN SE' },
+  { key: 'CO', label: 'Prazo para o Centro-Oeste', states: 'DF GO MS MT' }, { key: 'SE', label: 'Prazo para o Sudeste', states: 'ES MG RJ SP' }, { key: 'S', label: 'Prazo para o Sul', states: 'PR RS SC' },
+];
 
 export const SERVICE_ICONS = [
   { value: 'shipping-circle', label: 'Entrega' },
@@ -377,16 +387,27 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
       { key: 'buyLabel', kind: 'text', label: 'Texto do botão de compra', maxLength: 30, placeholder: 'Comprar' },
       { key: 'buyColor', kind: 'color', label: 'Cor do botão de compra', help: 'Vazio = cor principal da loja.' },
       { key: 'showShipping', kind: 'toggle', label: 'Calculadora de frete', help: 'Campo para a cliente digitar o CEP e ver o frete.' },
-      { key: 'showTrust', kind: 'toggle', label: 'Selos de confiança', help: 'Três frases curtas embaixo do botão de compra.' },
-      { key: 'trust1', kind: 'text', label: 'Selo 1', maxLength: 50, when: s => s.showTrust === true },
-      { key: 'trust2', kind: 'text', label: 'Selo 2', maxLength: 50, when: s => s.showTrust === true },
-      { key: 'trust3', kind: 'text', label: 'Selo 3', maxLength: 50, when: s => s.showTrust === true },
-      { key: 'showPromos', kind: 'toggle', label: 'Quadro das promoções', help: 'Mostra "Leve 3 por…" embaixo do preço quando a peça está numa promoção (Ofertas).' },
+      { key: 'showPay', kind: 'toggle', label: 'Formas de pagamento', help: 'As bandeiras embaixo do botão de comprar.' },
+      { key: 'payTitle', kind: 'text', label: 'Título das formas de pagamento', maxLength: 40, when: s => s.showPay === true },
+      { key: 'payIcons', kind: 'chips', label: 'Quais aparecem?', options: PAY_ICONS, help: 'Toque para marcar ou tirar. Só muda o desenho: o que a cliente pode usar fica em Configurações > Pagamentos.', when: s => s.showPay === true },
+      { key: 'showShipBox', kind: 'toggle', label: 'Frete com a cidade da cliente', help: 'Mostra a cidade de quem está vendo, pela internet da pessoa. Se não der para saber, aparece “para todo o Brasil”.' },
+      { key: 'shipIcon', kind: 'segmented', label: 'Ícone do frete', options: [{ value: 'correios', label: 'Correios' }, { value: 'truck', label: 'Caminhão' }], when: s => s.showShipBox === true },
+      { key: 'shipTitle', kind: 'text', label: 'Título do frete', maxLength: 40, placeholder: 'Frete Grátis', help: 'Vazio = a loja escreve “Frete Grátis” quando ele é grátis.', when: s => s.showShipBox === true },
+      { key: 'shipDays', kind: 'text', label: 'Prazo', maxLength: 50, placeholder: 'Envio de 2 a 5 dias', help: 'Vazio = usa o prazo do seu frete, em Configurações > Frete.', when: s => s.showShipBox === true },
+      { key: 'shipByRegion', kind: 'toggle', label: 'Prazo diferente por região', help: 'O que ficar vazio usa o prazo de cima.', when: s => s.showShipBox === true },
+      ...REGIONS.map(r => ({ key: `shipDays${r.key}`, kind: 'text' as const, label: r.label, maxLength: 50, placeholder: 'Ex.: Envio de 5 a 9 dias', when: (s: Settings) => s.showShipBox === true && s.shipByRegion === true })),
+      { key: 'showTrust', kind: 'toggle', label: 'Garantias com ícones', help: 'Até quatro frases curtas, cada uma com o seu ícone. Frase vazia não aparece.' },
+      ...[1, 2, 3, 4].flatMap(n => [
+        { key: `trust${n}`, kind: 'text' as const, label: `Garantia ${n}`, maxLength: 50, when: (s: Settings) => s.showTrust === true },
+        { key: `trustIcon${n}`, kind: 'icon' as const, label: `Ícone da garantia ${n}`, when: (s: Settings) => s.showTrust === true && !!s[`trust${n}`] },
+      ]),
+      { key: 'showPromos', kind: 'toggle', label: 'Quadro "Monte o seu kit"', help: 'Mostra "Leve 3 por…" embaixo do botão de comprar, com as peças para ela adicionar ali mesmo. Cada promoção se arruma em Ofertas.' },
       { key: 'note', kind: 'text', label: 'Recado embaixo do botão', maxLength: 140, help: 'Opcional. Ex.: Frete grátis para todo o Brasil.' },
       { key: 'showSizeGuide', kind: 'toggle', label: 'Guia de medidas', help: 'Um link perto dos tamanhos que abre a sua tabela de medidas.' },
       { key: 'sizeGuideLabel', kind: 'text', label: 'Texto do link', maxLength: 40, when: s => s.showSizeGuide === true },
       { key: 'sizeGuide', kind: 'richtext', label: 'Tabela e explicação', when: s => s.showSizeGuide === true },
       { key: 'descriptionTitle', kind: 'text', label: 'Título da descrição', maxLength: 40 },
+      { key: 'tidyDescription', kind: 'toggle', label: 'Organizar a descrição sozinha', help: 'Mostra tecido, detalhes e medidas numa ficha limpa, sem as saudações do texto. Desligado, a descrição aparece como foi escrita.' },
       { key: 'showShare', kind: 'toggle', label: 'Botões de compartilhar', help: 'Facebook, WhatsApp e Pinterest, embaixo da descrição.' },
       { key: 'showReviews', kind: 'toggle', label: 'Avaliações das clientes' },
       { key: 'showRelated', kind: 'toggle', label: 'Produtos parecidos' },
@@ -398,8 +419,11 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
       { key: 'showSeen', kind: 'toggle', label: 'Vistos por último' },
     ],
     defaults: {
-      buyLabel: 'Comprar', buyColor: '', showShipping: true, showTrust: false, trust1: 'Compra 100% segura', trust2: 'Troca fácil', trust3: 'Enviamos para todo o Brasil',
-      showPromos: true, showLook: true, lookTitle: 'Compre o look', showSeen: true, note: '', showSizeGuide: false, sizeGuideLabel: 'Guia de medidas', sizeGuide: '', descriptionTitle: 'Descrição', showShare: true, showReviews: true, showRelated: true, relatedTitle: 'Produtos relacionados', showComplements: true, complementsTitle: 'Para comprar com esse produto',
+      buyLabel: 'Comprar', buyColor: '', showShipping: true, showTrust: false, trust1: 'Compra 100% segura', trust2: 'Troca fácil', trust3: 'Enviamos para todo o Brasil', trust4: '',
+      trustIcon1: 'shipping-circle', trustIcon2: 'returns-circle', trustIcon3: 'security-circle', trustIcon4: 'whatsapp-circle',
+      showPay: true, payTitle: 'Formas de pagamento', payIcons: ['visa', 'mastercard', 'hipercard', 'elo', 'amex', 'diners', 'pix'],
+      showShipBox: true, shipIcon: 'correios', shipTitle: '', shipDays: '', shipByRegion: false, shipDaysN: '', shipDaysNE: '', shipDaysCO: '', shipDaysSE: '', shipDaysS: '',
+      showPromos: true, showLook: true, lookTitle: 'Compre o look', showSeen: true, note: '', showSizeGuide: false, sizeGuideLabel: 'Guia de medidas', sizeGuide: '', descriptionTitle: 'Descrição', tidyDescription: true, showShare: true, showReviews: true, showRelated: true, relatedTitle: 'Produtos relacionados', showComplements: true, complementsTitle: 'Para comprar com esse produto',
     },
   },
   collection: {
@@ -419,7 +443,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
       { key: 'cardBuy', kind: 'toggle', label: 'Botões Comprar e Espiar no quadro do produto', help: 'Vale para todas as vitrines da loja.' },
       { key: 'cardBuyLabel', kind: 'text', label: 'Texto do botão do quadro', maxLength: 20, when: s => s.cardBuy === true },
       { key: 'cardInstallments', kind: 'toggle', label: 'Parcelas no quadro do produto' },
-      { key: 'cardPromos', kind: 'toggle', label: 'Etiqueta da promoção no quadro', help: 'Ex.: "Leve 3 por…". As promoções ficam em Ofertas.' },
+      { key: 'cardPromos', kind: 'toggle', label: 'Etiqueta da promoção no quadro', help: 'Ex.: "Leve 3 por…". Só aparece nas promoções em que você ligou a etiqueta, em Ofertas.' },
     ],
     defaults: {
       colsDesktop: '4', colsMobile: '2', showFilters: true, showBanner: true, coverAsBanner: false, showDescription: true, showSubcats: true, titleAlign: 'center',
@@ -638,6 +662,7 @@ function normField(f: Field, v: unknown, sanitize: (html: string) => string): un
     case 'products': return Array.isArray(v) ? [...new Set(v.map(posInt).filter((x): x is number => x != null))].slice(0, 60) : [];
     case 'video': { const s = str(v, 300).trim(); return s && youtubeId(s) ? s : ''; }
     case 'datetime': return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? v : '';
+    case 'chips': return (f.options ?? []).map(o => o.value).filter(o => Array.isArray(v) && v.includes(o));
     case 'icon': return SERVICE_ICONS.some(o => o.value === v) ? v : SERVICE_ICONS[0].value;
   }
 }

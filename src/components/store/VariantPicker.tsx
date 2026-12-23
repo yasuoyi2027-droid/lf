@@ -7,8 +7,11 @@ import { cart, useCart } from '@/lib/cart/store';
 import { brl, discountPercent } from '@/lib/money';
 import { isColorOption, isSizeOption, optionLabel, optionValueLabel, swatch, variantLabel } from '@/lib/colors';
 import type { ProductDetail, Variant } from '@/lib/catalog';
-import { Tag, Truck } from 'lucide-react';
+import { Truck } from 'lucide-react';
+import { KitBox } from '@/components/offers/KitBox';
+import type { KitView } from '@/lib/offers/types';
 import { SizeHelp } from './SizeGuide';
+import { DetailsLink } from './DetailsLink';
 import { CardIc, Check, Minus, Plus, Warn } from './icons';
 import { useStore } from './StoreProvider';
 import { NotifyMe } from './NotifyMe';
@@ -25,6 +28,9 @@ type Props = {
   detailsHref?: string;
   /** product page on the phone: a buy bar fixed at the bottom once the main button scrolled away */
   stickyBar?: boolean;
+  /** "leve 3 por…" boxes: product page only */
+  kits?: KitView[];
+  extras?: React.ReactNode;
 };
 
 const findVariant = (vs: Variant[], sel: string[]) => vs.find(v => v.optionValues.every((o, k) => o === sel[k])) ?? null;
@@ -33,10 +39,10 @@ const findVariant = (vs: Variant[], sel: string[]) => vs.find(v => v.optionValue
 const firstVariant = (vs: Variant[]) =>
   vs.filter(v => v.available).sort((a, b) => (a.imagePosition ?? 1) - (b.imagePosition ?? 1))[0] ?? vs[0];
 
-export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false }: Props) {
+export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false, kits = [], extras }: Props) {
   const { buyLabel, product: tp } = useThemeTexts();
-  const { inst, pixDiscountPercent, promoOf } = useStore();
-  const promos = tp.showPromos ? promoOf(p.id) : [];
+  const { inst, pixDiscountPercent } = useStore();
+  const own = useMemo(() => (kits.length ? p.variants.filter(x => x.available).map(x => ({ id: x.id, label: variantLabel(x.optionValues), priceCents: x.priceCents, compareAtCents: x.compareAtCents, maxStock: x.maxStock, imageUrl: (p.images[(x.imagePosition || 1) - 1] ?? p.images[0])?.url ?? null })) : []), [kits.length, p.variants, p.images]);
   const [sel, setSel] = useState<string[]>(() => [...firstVariant(p.variants).optionValues]);
   const [qty, setQty] = useState(1);
   const [state, setState] = useState<'idle' | 'adding' | 'done'>('idle');
@@ -108,15 +114,6 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
       </div>
       <div className="inst">{i && <><CardIc /><span>{i.n} x de {brl(i.eachCents)} sem juros</span></>}</div>
       {v && pixDiscountPercent > 0 && <div className="pix">ou {brl(Math.round(v.priceCents * (100 - pixDiscountPercent) / 100))} no Pix ({pixDiscountPercent}% de desconto)</div>}
-      {detailsHref && <Link className="more-d" href={detailsHref}>Ver mais detalhes</Link>}
-
-      {promos.map(x => (
-        <Link key={x.id} href={x.href} className="mt-3 flex items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3 text-[14px] leading-tight" style={{ borderColor: 'var(--action)', background: 'color-mix(in srgb, var(--color-pink) 18%, #fff)' }}>
-          <Tag className="size-5" style={{ color: 'var(--action)' }} aria-hidden />
-          <span className="min-w-0 flex-1"><b className="block">{x.label}</b><span className="text-[12px] text-black/65">O desconto entra sozinho no carrinho.</span></span>
-          <span className="shrink-0 text-[12px] font-bold underline" style={{ color: 'var(--action)' }}>Ver peças</span>
-        </Link>
-      ))}
 
       {p.options.map((o, k) => (
         <div className="opt" key={o.name + k}>
@@ -141,7 +138,7 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
 
       {(() => {
         const k = p.options.findIndex(o => isSizeOption(o.name));
-        return <SizeHelp title={tp.sizeGuideLabel || 'Guia de medidas'} html={tp.sizeGuide} table={p.sizeTable ?? null} current={k >= 0 ? sel[k] : undefined} onPick={val => { if (k >= 0) choose(k, val); }}
+        return <SizeHelp extra={detailsHref ? <DetailsLink href={detailsHref} /> : null} title={tp.sizeGuideLabel || 'Guia de medidas'} html={tp.sizeGuide} table={p.sizeTable ?? null} current={k >= 0 ? sel[k] : undefined} onPick={val => { if (k >= 0) choose(k, val); }}
           options={k >= 0 ? p.options[k].values.map(value => ({ value, available: p.variants.some(x => x.optionValues[k] === value && x.available) })) : []} />;
       })()}
 
@@ -175,6 +172,11 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
           </motion.div>
         )}
       </AnimatePresence>
+      {extras}
+      {kits.map(k => {
+        const now = own.find(x => x.id === v?.id);
+        return now && <KitBox key={k.id} kit={k} product={{ id: p.id, handle: p.handle, title: p.title }} current={now} own={own} onAdded={(x, cents) => { beacon('add_to_cart', { productId: x.id, valueCents: cents }); pixelAddToCart(cents, x.id, x.title); }} />;
+      })}
       {stickyBar && (
         <AnimatePresence>
           {pastButton && v?.available && (

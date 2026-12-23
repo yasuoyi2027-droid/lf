@@ -17,17 +17,18 @@ type Props = {
   /** sizes sold now (option values) with their stock */
   options: { value: string; available: boolean }[];
   current?: string; onPick: (value: string) => void;
+  /** another link on the same line ("Detalhes da peça") */ extra?: React.ReactNode;
 };
 
 /** "Qual é o meu tamanho?" + the measures of the piece + the guide written in Personalizar loja. */
-export function SizeHelp({ title, html, table, options, current, onPick }: Props) {
+export function SizeHelp({ title, html, table, options, current, onPick, extra }: Props) {
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState<MySize | null>(null);
   useEffect(() => { setMine(readMine()); }, [open]);
   // every size the piece is made in: the table can list one that is not sold right now
   const sizes = [...new Set([...(table?.sizes ?? []), ...options.map(o => normSize(o.value))].map(s => normSize(s)))];
   const canSuggest = sizes.some(s => covers(s));
-  if (!html && !table && !canSuggest) return null;
+  if (!html && !table && !canSuggest) return extra ? <div className="mt-3">{extra}</div> : null;
   const known = mine && canSuggest ? suggestSize(sizes, table, mine) : null;
   const match = known?.size ? options.find(o => normSize(o.value) === known.size) : undefined;
   return (
@@ -36,6 +37,7 @@ export function SizeHelp({ title, html, table, options, current, onPick }: Props
         <button type="button" onClick={() => setOpen(true)} className="flex min-h-10 items-center gap-2 border-0 bg-transparent p-0 text-[13px] font-semibold underline underline-offset-4" style={ACTION}>
           <Ruler className="size-4" aria-hidden />{canSuggest ? 'Qual é o meu tamanho?' : title}
         </button>
+        {extra}
         {match && sizes.length > 1 && (match.value === current
           ? <span className="text-[13px] text-black/70">Este deve ser o seu tamanho</span>
           : match.available && <button type="button" onClick={() => onPick(match.value)} className="min-h-10 border-0 bg-transparent p-0 text-[13px] text-black/75">O seu deve ser o <b className="underline">{known!.size}</b></button>)}
@@ -104,15 +106,15 @@ function Finder({ sizes, table, options, initial, onPick }: { sizes: string[]; t
   );
 }
 
-function Measures({ table }: { table: SizeTable }) {
+export function Measures({ table }: { table: SizeTable }) {
   return (
     <>
       <h3 className="mb-1 mt-6 text-[15px] font-bold">Medidas da peça</h3>
       <p className="m-0 mb-2 text-[12px] text-black/60">São as medidas da roupa, não do corpo.</p>
       <div className="overflow-x-auto rounded-2xl border border-black/10">
-        <table className="w-full border-collapse text-[12px] sm:text-[13px]">
-          <thead><tr style={{ background: 'var(--color-bg)' }}><th className="px-2.5 py-2.5 text-left font-semibold">Tamanho</th>{table.sizes.map((s, i) => <th key={i} className="px-2.5 py-2.5 text-left font-bold">{s}</th>)}</tr></thead>
-          <tbody>{table.rows.map((r, i) => <tr key={i} className="border-t border-black/10 align-top"><th className="px-2.5 py-2.5 text-left font-semibold">{r.label}</th>{r.cells.map((c, k) => <td key={k} className="whitespace-nowrap px-2.5 py-2.5">{c.split(' · ').map(x => <span key={x} className="block">{x}</span>)}</td>)}</tr>)}</tbody>
+        <table className="w-full border-collapse text-[11px] sm:text-[13px]">
+          <thead><tr style={{ background: 'var(--color-bg)' }}><th className="px-1.5 py-2.5 sm:px-2.5 text-left font-semibold">Tamanho</th>{table.sizes.map((s, i) => <th key={i} className="px-1.5 py-2.5 sm:px-2.5 text-left font-bold">{s}</th>)}</tr></thead>
+          <tbody>{table.rows.map((r, i) => <tr key={i} className="border-t border-black/10 align-top"><th className="px-1.5 py-2.5 sm:px-2.5 text-left font-semibold">{r.label}</th>{r.cells.map((c, k) => <td key={k} className="px-1.5 py-2.5 sm:px-2.5">{c.split(' · ').map(x => <span key={x} className="block">{x.replace(/ (?=cm\b)/g, "\u00a0")}</span>)}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </>

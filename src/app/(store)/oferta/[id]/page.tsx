@@ -4,6 +4,7 @@ import { Tag } from 'lucide-react';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
 import { promoLive, promoProductIds, type PromotionRow } from '@/lib/offers';
+import { getSettings } from '@/lib/settings';
 import { getStoreTheme } from '@/lib/theme/store';
 import { ListingView, type SearchParams } from '@/components/store/ListingView';
 import { brasiliaDate } from '@/lib/offers/types';
@@ -27,11 +28,12 @@ export default async function OfferPage({ params, searchParams }: Params) {
   const p = await load((await params).id);
   const { preview } = await getStoreTheme(); // the admin can look at an offer that is still turned off
   if (!p || (!promoLive(p) && !preview)) notFound();
-  const ids = await promoProductIds(p);
+  const [ids, { offers }] = await Promise.all([promoProductIds(p), getSettings()]);
+  const same = offers.kits[p.id]?.sameProduct;
   return (
     <ListingView sp={await searchParams} title={p.name} crumbs={[{ title: 'Início', href: '/' }, { title: p.name }]}
       base={ids ? { productIds: ids } : {}} categories={[]}
-      description={`Escolha as peças e coloque no carrinho: o desconto entra sozinho.${p.endsAt ? ` Válido até ${brasiliaDate(p.endsAt)}.` : ''}`}
+      description={`${same ? `Leve ${p.qty} peças do mesmo produto` : 'Escolha as peças e coloque no carrinho'}: o desconto entra sozinho.${p.endsAt ? ` Válido até ${brasiliaDate(p.endsAt)}.` : ''}`}
       emptyText="As peças desta oferta acabaram." banner={{ url: p.bannerUrl, mobileUrl: p.bannerMobileUrl, link: null }} forceBanner
       badge={<span className="mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold" style={{ background: 'var(--action)', color: '#fff' }}><Tag className="size-3.5" aria-hidden />Promoção</span>} />
   );

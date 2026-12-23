@@ -66,7 +66,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   const tp = doc.templates.product, tc = doc.templates.collection;
   const texts: ThemeTexts = {
     buyLabel: String(tp.buyLabel || 'Comprar'), cart: { ...(doc.templates.cart as ThemeTexts['cart']), checkoutColor: doc.templates.cart.checkoutColor ? darkEnough(String(doc.templates.cart.checkoutColor)) : '' },
-    product: { showPromos: tp.showPromos !== false, note: String(tp.note || ''), sizeGuideLabel: String(tp.sizeGuideLabel || ''), sizeGuide: tp.showSizeGuide === true ? sanitizeHtml(String(tp.sizeGuide || '')) : '' },
+    product: { note: String(tp.note || ''), sizeGuideLabel: String(tp.sizeGuideLabel || ''), sizeGuide: tp.showSizeGuide === true ? sanitizeHtml(String(tp.sizeGuide || '')) : '' },
     card: { buy: tc.cardBuy !== false, buyLabel: String(tc.cardBuyLabel || 'Comprar'), installments: tc.cardInstallments !== false, promos: tc.cardPromos !== false },
   };
   const area = (k: 'cart.top' | 'cart.bottom') => (doc.areas[k].some(x => x.visible) ? <HomeSections sections={doc.areas[k]} preview={preview} compact /> : undefined);

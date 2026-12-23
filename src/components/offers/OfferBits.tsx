@@ -52,7 +52,7 @@ export function GoalBar({ bar }: { bar: BarState }) {
 
 /* ---------- "leve 3 por" progress ---------- */
 
-export function PromoCard({ p, onNavigate }: { p: PromoState; onNavigate?: () => void }) {
+export function PromoCard({ p }: { p: PromoState }) {
   const got = p.times > 0;
   const filled = p.need === 0 ? p.qty : p.qty - p.need;
   return (
@@ -69,7 +69,6 @@ export function PromoCard({ p, onNavigate }: { p: PromoState; onNavigate?: () =>
           </span>
         )}
       </div>
-      {!got && p.need > 0 && <Link href={p.href} onClick={onNavigate} className="shrink-0 rounded-full px-3.5 py-2 text-[12px] font-bold" style={{ background: ACTION, color: '#fff' }}>Ver peças</Link>}
     </motion.div>
   );
 }

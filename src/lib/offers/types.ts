@@ -11,7 +11,21 @@ export type Bump = { id: string; enabled: boolean; productId: number; /** specia
 export type UpsellItem = { id: string; enabled: boolean; productId: number; priceCents: number };
 export type UpsellSettings = { enabled: boolean; /** counted from the moment she first sees it */ minutes: number; title: string; text: string; buttonLabel: string; declineLabel?: string; items: UpsellItem[] };
 
+/** What goes with a promotion besides its price rule: how the set is made and where she sees it. Kept by promotion id. */
+export type KitConfig = {
+  /** the pieces of a set must be of the same product (any size or color) */
+  sameProduct: boolean;
+  /** box of the product page; empty = the promotion's name and a ready-made text */
+  title: string; text: string;
+  /** products she can add in the box, in this order; empty = the store chooses */
+  productIds: number[];
+  /** label on the product cards / progress card in the cart and at the checkout */
+  onCards: boolean; inCart: boolean;
+};
+export const KIT_DEFAULTS: KitConfig = { sameProduct: false, title: '', text: '', productIds: [], onCards: false, inCart: false };
+
 export type OfferSettings = {
+  kits: Record<string, KitConfig>;
   /** false: only the biggest discount of the cart counts (offers x bar x coupon) */
   stack: boolean;
   couponInCart: boolean;
@@ -26,6 +40,7 @@ export type OfferSettings = {
 };
 
 export const OFFERS_DEFAULTS: OfferSettings = {
+  kits: {},
   stack: false,
   couponInCart: true,
   confetti: true,
@@ -54,7 +69,7 @@ export type BarState = {
   message: string;
   done: boolean;
 };
-export type PromoState = { id: number; name: string; qty: number; have: number; times: number; need: number; discountCents: number; href: string };
+export type PromoState = { id: number; name: string; qty: number; have: number; times: number; need: number; discountCents: number };
 export type CartOffers = {
   bar: BarState | null;
   promos: PromoState[];
@@ -69,6 +84,14 @@ export type CartOffers = {
 export type OfferProduct = {
   id: number; handle: string; title: string; imageUrl: string | null; priceCents: number; compareAtCents: number | null;
   variants: { id: number; label: string; priceCents: number; compareAtCents: number | null; maxStock: number; imageUrl: string | null }[];
+};
+/** "Monte o seu kit" on the product page. */
+export type KitView = {
+  id: number; name: string; title: string; text: string; kind: PromoKind; qty: number; value: number; maxTimes: number | null; sameProduct: boolean; endsAt: string | null;
+  /** products that count for the promotion (null = every product): pieces already in the cart fill the set */
+  countIds: number[] | null;
+  /** offered in the box; empty when the set is made of the same product */
+  products: OfferProduct[];
 };
 export type BumpView = { id: string; title: string; text: string; priceCents: number; product: OfferProduct };
 
@@ -92,6 +115,11 @@ export function promoSuggestedName(p: { kind: PromoKind; qty: number; value: num
   if (p.kind === 'bundle_price') return `Leve ${p.qty} por ${brl(p.value)}`;
   if (p.kind === 'percent') return `Leve ${p.qty} e ganhe ${p.value}% OFF`;
   return `Leve ${p.qty}, pague ${p.value}`;
+}
+/** Ready-made text of the kit box. */
+export function kitText(p: { kind: PromoKind; qty: number; value: number; sameProduct: boolean }): string {
+  const get = p.kind === 'bundle_price' ? `pague ${brl(p.value)} nas ${p.qty} juntas` : p.kind === 'percent' ? `ganhe ${p.value}% de desconto em todas` : `pague só ${p.value}`;
+  return p.sameProduct ? `Leve ${p.qty} deste produto e ${get}. Pode mudar o tamanho e a cor.` : `Junte ${p.qty} peças e ${get}. Pode misturar.`;
 }
 export const pieces = (n: number) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
 

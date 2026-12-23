@@ -6,7 +6,7 @@ import { db, schema } from '@/lib/db';
 import { getSettings, saveSetting } from '@/lib/settings';
 import { offerProducts } from '@/lib/offers';
 import { suggestedQuestions } from '@/lib/offers/assistant';
-import type { AssistantItem, OfferProduct, OfferSettings } from '@/lib/offers/types';
+import { OFFERS_DEFAULTS, type AssistantItem, type KitConfig, type OfferProduct, type OfferSettings } from '@/lib/offers/types';
 import { isSafeLink } from '@/lib/theme/schema';
 import { adminAction, fail } from '../action';
 import { deleteStoredFileIfUnused } from '../storage';
@@ -29,7 +29,23 @@ const promoSchema = z.object({
   maxTimes: z.number().int().min(1).max(100).nullable(),
   bannerUrl: imageUrl.nullable(), bannerMobileUrl: imageUrl.nullable(),
   startsAt: ymd, endsAt: ymd, isActive: z.boolean(),
+  kit: z.object({
+    sameProduct: z.boolean(), title: z.string().trim().max(60, 'O título do quadro precisa ter até 60 letras.'), text: z.string().trim().max(160, 'O texto do quadro precisa ter até 160 letras.'),
+    productIds: z.array(id).max(24, 'Escolha até 24 produtos para o quadro.').transform(a => [...new Set(a)]), onCards: z.boolean(), inCart: z.boolean(),
+  }),
 });
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** The kit options live in the `offers` setting, by promotion id. Saved together with the promotion: all or nothing. */
+async function saveKit(tx: Tx, promoId: number, kit: KitConfig | null) {
+  const s = schema.settings;
+  const [row] = await tx.select({ value: s.value }).from(s).where(eq(s.key, 'offers')).for('update');
+  const offers = { ...OFFERS_DEFAULTS, ...(row?.value as Partial<OfferSettings> | undefined) };
+  const kits = { ...offers.kits };
+  if (kit) kits[promoId] = kit; else delete kits[promoId];
+  const value = { ...offers, kits };
+  await tx.insert(s).values({ key: 'offers', value }).onConflictDoUpdate({ target: s.key, set: { value, updatedAt: new Date() } });
+}
 
 export async function savePromotionAction(input: PromotionInput) {
   return adminAction<number>(async () => {
@@ -42,12 +58,16 @@ export async function savePromotionAction(input: PromotionInput) {
     const startsAt = d.startsAt ? new Date(`${d.startsAt}T00:00:00-03:00`) : null;
     const endsAt = d.endsAt ? new Date(`${d.endsAt}T23:59:59-03:00`) : null;
     if (startsAt && endsAt && endsAt < startsAt) fail('A data final precisa ser depois da inicial.');
-    const { id: pid, ...rest } = d;
+    const { id: pid, kit, ...rest } = d;
     const values = { ...rest, collectionIds: d.scope === 'collections' ? d.collectionIds : [], productIds: d.scope === 'products' ? d.productIds : [], startsAt, endsAt, updatedAt: new Date() };
-    if (!pid) return (await db.insert(t).values(values).returning({ id: t.id }))[0].id;
+    if (!pid) return db.transaction(async tx => {
+      const [{ id: made }] = await tx.insert(t).values(values).returning({ id: t.id });
+      await saveKit(tx, made, kit);
+      return made;
+    });
     const [old] = await db.select({ a: t.bannerUrl, b: t.bannerMobileUrl }).from(t).where(eq(t.id, pid));
     if (!old) fail('Promoção não encontrada. Ela pode ter sido apagada.');
-    await db.update(t).set(values).where(eq(t.id, pid));
+    await db.transaction(async tx => { await tx.update(t).set(values).where(eq(t.id, pid)); await saveKit(tx, pid, kit); });
     for (const u of [old.a, old.b]) if (u && u !== d.bannerUrl && u !== d.bannerMobileUrl) await deleteStoredFileIfUnused(u);
     return pid;
   }, { message: input.id ? 'Promoção salva!' : 'Promoção criada!' });
@@ -61,7 +81,11 @@ export async function togglePromotionAction(promoId: number, on: boolean) {
 
 export async function deletePromotionAction(promoId: number) {
   return adminAction(async () => {
-    const [old] = await db.delete(t).where(eq(t.id, id.parse(promoId))).returning({ a: t.bannerUrl, b: t.bannerMobileUrl });
+    const old = await db.transaction(async tx => {
+      const [gone] = await tx.delete(t).where(eq(t.id, id.parse(promoId))).returning({ a: t.bannerUrl, b: t.bannerMobileUrl });
+      await saveKit(tx, promoId, null);
+      return gone;
+    });
     for (const u of [old?.a, old?.b]) if (u) await deleteStoredFileIfUnused(u);
   }, { message: 'Promoção apagada.' });
 }
@@ -144,4 +168,9 @@ export async function readyQuestionsAction() {
 /** Product as the store shows it, for the preview of an offer. Null when there is nothing in stock to offer. */
 export async function offerProductAction(productId: number) {
   return adminAction<OfferProduct | null>(async () => (await offerProducts([id.parse(productId)]))[0] ?? null, { revalidate: false });
+}
+
+/** Real pieces for the preview of the kit box: candidates for the product of the page and what is offered next to it. */
+export async function kitPreviewAction(input: { pages: number[]; more: number[] }) {
+  return adminAction<OfferProduct[]>(async () => offerProducts([...ids.parse(input.pages).slice(0, 12), ...ids.parse(input.more).slice(0, 24)]), { revalidate: false });
 }

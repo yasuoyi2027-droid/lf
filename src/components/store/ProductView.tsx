@@ -9,6 +9,7 @@ import { VariantPicker } from './VariantPicker';
 import { beacon } from './beacon';
 import { FavoriteButton } from './Favorites';
 import type { ProductVideo } from '@/lib/video';
+import type { KitView } from '@/lib/offers/types';
 
 type Props = {
   p: Pick<ProductDetail, 'id' | 'handle' | 'title' | 'images' | 'options' | 'variants' | 'sizeTable' | 'video'>;
@@ -16,10 +17,12 @@ type Props = {
   rating: { avg: number; count: number } | null;
   /** from the theme (Página do produto) */
   showShipping?: boolean;
-  trust?: string[];
+  /** payment, delivery and guarantees, under the buy button (server) */
+  extras?: React.ReactNode;
+  kits?: KitView[];
 };
 
-export function ProductView({ p, crumbs, rating, showShipping = true, trust = [] }: Props) {
+export function ProductView({ p, crumbs, rating, showShipping = true, extras, kits }: Props) {
   const [variant, setVariant] = useState<Variant | null>(null);
   const [goTo, setGoTo] = useState<{ i: number; n: number }>({ i: -1, n: 0 });
   const onVariant = useCallback((v: Variant | null) => setVariant(v), []);
@@ -35,16 +38,7 @@ export function ProductView({ p, crumbs, rating, showShipping = true, trust = []
         {rating && rating.count > 0 && (
           <a className="rating-link" href="#avaliacoes"><Stars value={rating.avg} size={14} /> {rating.avg.toLocaleString('pt-BR')} ({rating.count} {rating.count === 1 ? 'avaliação' : 'avaliações'})</a>
         )}
-        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} detailsHref="#descricao" stickyBar />
-        {trust.length > 0 && (
-          <ul className="pdp-trust">
-            {trust.map((t, i) => (
-              <motion.li key={i} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.06 }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary-dark)" strokeWidth="2" aria-hidden><path d="M5 12l5 5 9-10" /></svg>{t}
-              </motion.li>
-            ))}
-          </ul>
-        )}
+        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} detailsHref="#descricao" stickyBar extras={extras} kits={kits} />
         {/* quotes use a variant in stock: a sold-out one would return no options ("no shipping to this CEP") */}
         {showShipping && <ShippingCalc variantId={(variant?.available ? variant : p.variants.find(x => x.available) ?? variant ?? p.variants[0]).id} />}
       </div>
