@@ -3,9 +3,9 @@ import { getSettings } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
-// Hidden store (Configurações > "não aparecer no Google"): a "Disallow: /" for everybody would NOT hide it. Google could not open
-// the pages, would never see their "noindex" and could still list the bare address. So search engines may read the pages, and
-// the ones below, which have nothing to do with the store's ads, are kept out.
+// Hidden store (Configurações > "Aparecer no Google" off): src/proxy.ts answers 404 to every search engine, so they read nothing.
+// "Disallow: /" for Google here would be WORSE: it would not even ask for the page, would never get the 404 and could still list the
+// bare address. Only the photo search and the robots that have nothing to do with the store are closed here too.
 const PHOTO_SEARCH = ['Googlebot-Image', 'Googlebot-Video', 'YandexImages'];
 const AI_AND_COPIERS = [
   'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'anthropic-ai', 'PerplexityBot', 'Perplexity-User',

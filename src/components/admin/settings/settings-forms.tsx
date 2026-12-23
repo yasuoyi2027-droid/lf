@@ -92,7 +92,7 @@ export function GoogleVisibility({ visible }: { visible: boolean }) {
         <span>
           <span className="block text-sm font-semibold text-gray-900">Aparecer no Google</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
-            {on ? 'Quem pesquisar no Google pode achar esta loja.' : 'Escondida da busca. Anúncios e Instagram funcionam normalmente.'} Como as fotos e os textos são iguais aos da sua outra loja, deixar as duas no Google pode atrapalhar a posição delas.
+            {on ? 'Quem pesquisar no Google pode achar esta loja.' : 'Escondida: o Google e os outros buscadores não conseguem abrir a loja. Anúncios e Instagram funcionam normalmente.'} Como as fotos e os textos são iguais aos da sua outra loja, deixar as duas no Google pode atrapalhar a posição delas.
           </span>
         </span>
         <Switch checked={on} disabled={pending} aria-label="Aparecer no Google" onChange={v => { setOn(v); run(() => saveGoogleVisibilityAction(v), { onError: () => setOn(!v) }); }} />

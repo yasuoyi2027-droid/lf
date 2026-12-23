@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ipBlock, isProbe, shield, type Kind } from '@/lib/shield';
+import { ipBlock, isProbe, isSearchBot, shield, type Kind } from '@/lib/shield';
+import { hiddenFromSearch } from '@/lib/search-visibility';
 import { adminCookieName, adminHost, hostOnly, storeHost } from '@/lib/admin-host';
 
 // 0) Shield: refuses floods, robots looking for holes and oversized bodies before anything reaches the database.
@@ -44,7 +45,7 @@ function csp(nonce: string): string {
   ].join('; ');
 }
 
-export function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/');
   const isApi = pathname.startsWith('/api/') || pathname === '/api';
@@ -59,6 +60,12 @@ export function proxy(req: NextRequest) {
   const v = shield(callerIp(req.headers), kind, probe ? 20 : 1);
   if (!v.ok) return refuse(429, 'Muitos acessos seguidos. Espere um pouquinho e tente de novo.', { 'retry-after': String(v.retryAfter) });
   if (probe) return notFound();
+  // hidden store: for search engines the pages do not exist (they read nothing, and a 404 is never listed)
+  if (!write && !isApi && isSearchBot(req.headers.get('user-agent')) && await hiddenFromSearch()) {
+    const r = notFound();
+    r.headers.set('x-robots-tag', 'noindex, nofollow');
+    return r;
+  }
   if (write && isApi) {
     const max = pathname.startsWith('/api/webhooks/') ? WEBHOOK_MAX_BYTES : API_MAX_BYTES;
     if (Number(req.headers.get('content-length') || 0) > max) return refuse(413, 'Payload Too Large');

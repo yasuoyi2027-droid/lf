@@ -53,3 +53,11 @@ export function ipBlock(ip: string): string {
 export const isProbe = (path: string) =>
   /\.(php\d?|phtml|aspx?|jspx?|cgi|env|git|svn|htaccess|htpasswd|sql|bak|old|ini|ya?ml|sh|tar|gz|zip|rar)(\/|$|\.)/i.test(path)
   || /\/(wp-(admin|login|content|includes|json|config)|wordpress|xmlrpc|phpmyadmin|pma|cgi-bin|vendor\/phpunit|actuator|\.git|\.env|\.aws|\.ssh|\.vscode)(\/|$|\.)/i.test(path);
+
+/**
+ * Search engines, AI and store copiers: refused while the store is hidden (src/lib/search-visibility.ts).
+ * Ad robots must never be here (AdsBot-Google, facebookexternalhit, meta-externalads, Bytespider/TikTokSpider, adidxbot): they check
+ * the ads and draw the link preview.
+ */
+export const isSearchBot = (ua: string | null) =>
+  !!ua && /googlebot|google-inspectiontool|googleother|google-cloudvertexbot|bingbot|bingpreview|msnbot|slurp|duckduckbot|duckassistbot|yandex(bot|images|mobile)|baiduspider|applebot|petalbot|seznambot|sogou|yeti\/|qwant|bravebot|mojeekbot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-(searchbot|user|web)|anthropic-ai|perplexity(bot|-user)|amazonbot|ccbot|cohere-ai|diffbot|youbot|ahrefs|semrush|mj12bot|dotbot|dataforseo|blexbot|serpstatbot|ia_archiver|archive\.org_bot/i.test(ua);
