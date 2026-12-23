@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     description,
     // noindex keeps the page readable for the ad platforms' bots, only out of the search results
-    ...(s.seo.hideFromGoogle ? { robots: { index: false, follow: true } } : {}),
+    ...(s.seo.hideFromGoogle ? { robots: { index: false, follow: false, noarchive: true, noimageindex: true, nosnippet: true } } : {}),
     icons: { icon: doc.global.faviconUrl },
     openGraph: {
       siteName: s.store.name, locale: 'pt_BR', type: 'website', title: s.store.name, description,
