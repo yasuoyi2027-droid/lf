@@ -65,6 +65,13 @@ export async function resolveGateway(method: PaymentMethod, routing?: Partial<Re
   return simulatedAllowed() ? simulatedGateway : null;
 }
 
+/** The other gateways that can take this method now, in order: used when the chosen one fails to make a Pix. */
+export async function otherGateways(method: PaymentMethod, except: string): Promise<PaymentGateway[]> {
+  const ids = FALLBACK_ORDER.filter(id => id !== except);
+  const ok = await Promise.all(ids.map(id => usable(GATEWAYS[id], method)));
+  return ids.filter((_, i) => ok[i]).map(id => GATEWAYS[id]);
+}
+
 /** What the checkout/order page needs (no secrets: only public keys / external ids). */
 export type PaymentSetup = {
   /** methods some gateway can take now (the page still intersects with the store settings) */

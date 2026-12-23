@@ -4,7 +4,7 @@ import { createOrder } from '@/lib/checkout/create-order';
 import { CreateOrderSchema, firstIssue } from '@/lib/checkout/validation';
 
 // "Finalizar pedido": validates everything again, creates customer + order, reserves stock, creates the payment.
-export const maxDuration = 30;
+export const maxDuration = 45;
 
 export async function POST(req: Request) {
   const ip = await clientIp();

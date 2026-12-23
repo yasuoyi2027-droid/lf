@@ -5,7 +5,7 @@ import { retryPayment } from '@/lib/checkout/create-order';
 import { firstIssue, PaymentInputSchema } from '@/lib/checkout/validation';
 
 // "Tentar novamente": new payment attempt for a pending order (same order, same stock reservation).
-export const maxDuration = 30;
+export const maxDuration = 45;
 const Body = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/), payment: PaymentInputSchema });
 
 export async function POST(req: Request) {

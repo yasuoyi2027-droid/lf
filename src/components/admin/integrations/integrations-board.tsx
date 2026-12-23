@@ -271,7 +271,7 @@ export function RoutingEditor({ views, saved, effective }: { views: IntegrationV
         </Card>
       )}
       <Card>
-        <p className="mb-4 text-sm text-gray-600">Escolha qual gateway recebe cada forma de pagamento. Em <b>Automático</b>, a loja usa o primeiro gateway ligado que aceita aquele meio.</p>
+        <p className="mb-4 text-sm text-gray-600">Escolha qual gateway recebe cada forma de pagamento. Em <b>Automático</b>, a loja usa o primeiro gateway ligado que aceita aquele meio. Se o Pix falhar em um, a loja tenta sozinha no próximo que estiver ligado.</p>
         <div className="space-y-3">
           {(['pix', 'credit_card', 'boleto'] as PayMethod[]).map(m => {
             const Icon = METHOD_ICON[m];

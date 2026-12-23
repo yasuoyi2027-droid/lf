@@ -9,7 +9,7 @@ import { brl, installments } from '@/lib/money';
 import { readAttribution } from '@/lib/analytics';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { addOrderEvent, expireOrder, markOrderPaid } from '@/lib/orders';
-import { getGateway, paymentMessage, paymentStatusLabel, PaymentError, resolveGateway, type PaymentGateway, type PaymentResult } from '@/lib/payments';
+import { getGateway, otherGateways, paymentMessage, paymentStatusLabel, PaymentError, resolveGateway, type PaymentGateway, type PaymentRequest, type PaymentResult } from '@/lib/payments';
 import { reconcilePayment } from '@/lib/payments/apply';
 import { queueUtmify } from '@/lib/integrations/utmify';
 import { closeCartsForOrder, sendCartReminders } from '@/lib/carts';
@@ -43,8 +43,41 @@ const splitName = (name: string) => {
   return { firstName: parts[0], lastName: parts.slice(1).join(' ') || parts[0] };
 };
 
+const PIX_BUDGET_MS = 27_000; // for all the tries together (the routes stop at 45 s)
+const PIX_TRY_MS = 9_000; // for one gateway while there is another one to try
+
+function withLimit<T>(p: Promise<T>, ms: number, name: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new PaymentError(`${name}: não respondeu a tempo`)), ms); });
+  return Promise.race([p, limit]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Makes the Pix; when the gateway fails, tries the next one that is connected. The customer only ever sees the code that
+ * worked, so a code left behind at the first gateway (a slow answer, for example) can never be paid.
+ */
+async function pixWithFallback(first: PaymentGateway, req: PaymentRequest): Promise<{ provider: PaymentGateway; result: PaymentResult }> {
+  const line = [first, ...(first.id === 'simulated' ? [] : await otherGateways('pix', first.id))];
+  const deadline = Date.now() + PIX_BUDGET_MS;
+  for (const [i, provider] of line.entries()) {
+    const next = line[i + 1];
+    const left = deadline - Date.now();
+    try {
+      const result = await withLimit(provider.createPix(req), next ? Math.min(PIX_TRY_MS, left) : left, provider.name);
+      if (!next || !['rejected', 'cancelled'].includes(result.status)) return { provider, result };
+      throw new PaymentError(`${provider.name}: Pix ${paymentStatusLabel(result.status).toLowerCase()}`);
+    } catch (e) {
+      if (!next || deadline - Date.now() < 3_000) throw e;
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error('[checkout] pix falhou, tentando outro gateway', req.orderId, `${provider.id} -> ${next.id}`, msg);
+      await addOrderEvent(req.orderId, 'payment', `${provider.name} não gerou o Pix (${msg}). Tentando com ${next.name}.`, 'system').catch(() => {});
+    }
+  }
+  throw new PaymentError('Nenhum gateway de Pix');
+}
+
 /** Creates the payment at the provider for an existing pending order and stores the result. Never throws. */
-export async function attemptPayment(orderId: number, payment: PaymentInput, actor = 'cliente', ctx: { ip?: string | null } = {}): Promise<PaymentOutcome> {
+export async function attemptPayment(orderId: number, payment: PaymentInput, actor = 'cliente', ctx: { ip?: string | null; gateway?: PaymentGateway } = {}): Promise<PaymentOutcome> {
   const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
   if (!o) return { status: 'error', message: 'Pedido não encontrado' };
   const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId)).orderBy(asc(schema.orderItems.id));
@@ -52,8 +85,8 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
   try { cpf = o.cpfEncrypted ? decrypt(o.cpfEncrypted) : ''; } catch { cpf = ''; }
   const { firstName, lastName } = splitName(o.name);
   try {
-    const provider = getGateway(o.paymentProvider);
-    const req = {
+    const chosen = ctx.gateway ?? getGateway(o.paymentProvider);
+    const req: PaymentRequest = {
       orderId: o.id, orderNumber: o.number, amountCents: o.totalCents, method: payment.method,
       description: `Pedido #${o.number}`,
       payer: { email: o.email, firstName, lastName, name: o.name, cpf, phone: o.phone, address: o.shippingAddress, ip: ctx.ip ?? null },
@@ -62,10 +95,11 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
       card: payment.method === 'credit_card' ? { token: payment.token, installments: payment.installments, paymentMethodId: payment.paymentMethodId, issuerId: payment.issuerId, deviceId: payment.deviceId, holderName: payment.holderName } : undefined,
       idempotencyKey: `order-${o.id}-${randomUUID()}`,
     };
-    const r = payment.method === 'pix' ? await provider.createPix(req) : payment.method === 'boleto' ? await provider.createBoleto(req) : await provider.createCard(req);
+    const { provider, result: r } = payment.method === 'pix' ? await pixWithFallback(chosen, req)
+      : { provider: chosen, result: payment.method === 'boleto' ? await chosen.createBoleto(req) : await chosen.createCard(req) };
     const paymentStatus = r.status === 'approved' ? 'pending' : r.status === 'refunded' ? 'pending' : r.status; // approved is set by markOrderPaid
     await db.update(schema.orders).set({
-      paymentId: r.paymentId, paymentData: { ...r.data, statusDetail: r.statusDetail ?? undefined } as PaymentData, paymentStatus, updatedAt: new Date(),
+      paymentId: r.paymentId, paymentProvider: provider.id, paymentData: { ...r.data, statusDetail: r.statusDetail ?? undefined } as PaymentData, paymentStatus, updatedAt: new Date(),
     }).where(eq(schema.orders.id, orderId));
     const label = payment.method === 'pix' ? 'Pix' : payment.method === 'boleto' ? 'Boleto' : `Cartão${r.data.cardLast4 ? ` final ${r.data.cardLast4}` : ''} em ${payment.method === 'credit_card' ? payment.installments : 1}x`;
     await addOrderEvent(orderId, 'payment', `${label}: ${paymentStatusLabel(r.status)}${r.status === 'rejected' || r.status === 'in_process' ? ` – ${r.message}` : ''} · ${brl(o.totalCents)}`, actor,
@@ -265,10 +299,11 @@ export async function retryPayment(token: string, payment: PaymentInput, ctx: { 
   if (o.paymentId && o.paymentProvider !== 'simulated' && o.paymentStatus === 'pending') {
     try { await getGateway(o.paymentProvider).cancel(o.paymentId); } catch (e) { console.warn('[checkout] cancelar pagamento anterior', e instanceof Error ? e.message : e); }
   }
-  await db.update(schema.orders).set({ paymentMethod: payment.method, paymentProvider: gw.gateway.id, discountCents: couponDiscount + pixDiscount, totalCents: total, updatedAt: new Date() })
+  await db.update(schema.orders).set({ paymentMethod: payment.method, discountCents: couponDiscount + pixDiscount, totalCents: total, updatedAt: new Date() })
     .where(eq(schema.orders.id, o.id));
   await addOrderEvent(o.id, 'payment', `Nova tentativa de pagamento (${payment.method === 'pix' ? 'Pix' : payment.method === 'boleto' ? 'Boleto' : 'Cartão'}) · ${brl(total)}`, 'cliente');
-  const result = await attemptPayment(o.id, payment, 'cliente', ctx);
+  // the order keeps its old gateway until the new payment exists: the number and the gateway must always match
+  const result = await attemptPayment(o.id, payment, 'cliente', { ...ctx, gateway: gw.gateway });
   if (payment.method !== 'credit_card' && result.status === 'pending') runAfter(() => sendOrderEmail('received', o.id));
   return { ok: result.status !== 'error', error: result.status === 'error' ? result.message : undefined, payment: result };
 }

@@ -4,7 +4,7 @@ import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { buyUpsell, declineUpsell } from '@/lib/checkout/upsell';
 
 // "EU QUERO" on the offer page shown after the payment: creates the linked order and its Pix. The browser only says which offer and which size.
-export const maxDuration = 30;
+export const maxDuration = 45;
 const Token = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/);
 const No = z.object({ token: Token, decline: z.literal(true) });
 const Body = z.object({ token: Token, itemId: z.string().regex(/^[a-z0-9]{4,20}$/), variantId: z.number().int().positive() });
