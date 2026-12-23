@@ -25,6 +25,7 @@ type Props = {
   onImage?: (index: number) => void;
   onVariant?: (v: Variant | null) => void;
   onAdded?: () => void;
+  /** quick view: link to the product page */
   detailsHref?: string;
   /** product page on the phone: a buy bar fixed at the bottom once the main button scrolled away */
   stickyBar?: boolean;

@@ -17,7 +17,7 @@ type Props = {
   /** sizes sold now (option values) with their stock */
   options: { value: string; available: boolean }[];
   current?: string; onPick: (value: string) => void;
-  /** another link on the same line ("Detalhes da peça") */ extra?: React.ReactNode;
+  /** another link on the same line (quick view: "Ver mais detalhes") */ extra?: React.ReactNode;
 };
 
 /** "Qual é o meu tamanho?" + the measures of the piece + the guide written in Personalizar loja. */

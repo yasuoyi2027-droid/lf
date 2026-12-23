@@ -38,7 +38,7 @@ export function ProductView({ p, crumbs, rating, showShipping = true, extras, ki
         {rating && rating.count > 0 && (
           <a className="rating-link" href="#avaliacoes"><Stars value={rating.avg} size={14} /> {rating.avg.toLocaleString('pt-BR')} ({rating.count} {rating.count === 1 ? 'avaliação' : 'avaliações'})</a>
         )}
-        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} detailsHref="#descricao" stickyBar extras={extras} kits={kits} />
+        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} stickyBar extras={extras} kits={kits} />
         {/* quotes use a variant in stock: a sold-out one would return no options ("no shipping to this CEP") */}
         {showShipping && <ShippingCalc variantId={(variant?.available ? variant : p.variants.find(x => x.available) ?? variant ?? p.variants[0]).id} />}
       </div>
