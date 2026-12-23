@@ -6,6 +6,7 @@ import { db, schema } from '@/lib/db';
 import { getSettings, payableMethods } from '@/lib/settings';
 import { encrypt, decrypt, keyedHash, randomToken } from '@/lib/crypto';
 import { brl, installments } from '@/lib/money';
+import { tidyTitle } from '@/lib/colors';
 import { readAttribution } from '@/lib/analytics';
 import { sendOrderEmail } from '@/lib/email/order-emails';
 import { addOrderEvent, expireOrder, markOrderPaid } from '@/lib/orders';
@@ -88,7 +89,8 @@ export async function attemptPayment(orderId: number, payment: PaymentInput, act
     const chosen = ctx.gateway ?? getGateway(o.paymentProvider);
     const req: PaymentRequest = {
       orderId: o.id, orderNumber: o.number, amountCents: o.totalCents, method: payment.method,
-      description: `Pedido #${o.number}`,
+      // the real product name, never "Pedido #N": ParadisePag checks this text and refuses the charge (tested 2026-12-23)
+      description: items[0] ? `${tidyTitle(items[0].title)}${items.length > 1 ? ` e mais ${items.length - 1}` : ''}` : `Pedido #${o.number}`,
       payer: { email: o.email, firstName, lastName, name: o.name, cpf, phone: o.phone, address: o.shippingAddress, ip: ctx.ip ?? null },
       utm: o.utm ?? {},
       items: items.map(i => ({ id: String(i.variantId ?? i.id), title: i.variantTitle ? `${i.title} (${i.variantTitle})` : i.title, quantity: i.quantity, unitPriceCents: i.priceCents })),
