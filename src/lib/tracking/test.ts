@@ -34,7 +34,7 @@ export async function testTracking(platform: Platform, mode: 'check' | 'event'):
     if (!c) return { ok: false, message: 'Cole o ID do Pixel primeiro.' };
     if (!c.accessToken) return mode === 'check' ? { ok: true, message: 'Pixel salvo: o navegador já envia. Cole o token da API de Conversões para não perder vendas.' } : { ok: false, message: 'Para enviar pelo servidor, cole o token da API de Conversões.' };
     if (mode === 'check' && !c.testEventCode) return checkMeta(c);
-    if (!c.testEventCode) return { ok: false, message: 'Cole o "Código de teste" (Gerenciador de Eventos > Testar eventos) e clique de novo. Assim o teste não entra nos seus relatórios.' };
+    if (!c.testEventCode) return { ok: false, message: 'Cole o "Código de teste" (Gerenciador de Eventos > Testar eventos) e clique de novo. Assim você vê o teste chegando na hora.' };
     const e = await testEvent('PageView');
     const r = await sendMeta(c, [e], { testCode: c.testEventCode });
     await logTest('meta', e, r);

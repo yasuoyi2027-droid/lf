@@ -424,7 +424,7 @@ function ConfigDrawer({ view, onClose }: { view: PlatformView; onClose: () => vo
 
         <div className="rounded-xl border border-gray-200 p-3.5">
           <p className="text-sm font-semibold text-gray-900">Quer ver funcionando?</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-gray-500">Depois de salvar, clique abaixo. O evento de teste aparece na tela de teste da plataforma e não entra nos seus relatórios.</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-gray-500">Depois de salvar, clique abaixo. O evento de teste aparece na tela de teste da plataforma. Ele nunca é uma compra.</p>
           <Button className="mt-3 h-10 w-full" loading={tester.pending} disabled={dirty || !view.pixel}
             onClick={() => tester.run(() => sendTestEventAction(view.id), { success: false, onSuccess: r => r && setResult(r) })}>
             <Send className="h-4 w-4" /> Enviar evento de teste

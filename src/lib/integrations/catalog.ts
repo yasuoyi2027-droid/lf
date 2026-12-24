@@ -120,7 +120,7 @@ export const INTEGRATIONS: IntegrationDef[] = [
     fields: [
       { key: 'pixelId', label: 'ID do Pixel (conjunto de dados)', secret: false, required: true, env: 'META_PIXEL_ID', placeholder: '123456789012345', help: 'Gerenciador de Eventos > Fontes de dados > seu Pixel > Configurações: o número que aparece em "ID".' },
       { key: 'accessToken', label: 'Token da API de Conversões', secret: true, required: false, env: 'META_CAPI_TOKEN', placeholder: 'EAAG…', help: 'Mesma tela > "API de Conversões" > "Gerar token de acesso".' },
-      { key: 'testEventCode', label: 'Código de teste (opcional)', secret: false, required: false, env: 'META_TEST_EVENT_CODE', placeholder: 'TEST12345', help: 'Gerenciador de Eventos > Testar eventos. Use só enquanto testa: com ele preenchido os eventos vão para a aba de teste. Apague depois.' },
+      { key: 'testEventCode', label: 'Código de teste (opcional)', secret: false, required: false, env: 'META_TEST_EVENT_CODE', placeholder: 'TEST12345', help: 'Gerenciador de Eventos > Testar eventos. Use só enquanto testa: com ele preenchido os eventos aparecem também na aba de teste, e continuam contando. Apague depois.' },
     ],
   },
   {
