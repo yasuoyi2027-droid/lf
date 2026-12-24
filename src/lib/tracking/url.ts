@@ -3,6 +3,9 @@
 const SECRET_PATH = /^\/(pedido|avaliar|carrinho|trocar)\/[^/]+/;
 const SECRET_PARAM = /^(token|t|key|code|codigo|email|e-mail|cpf|phone|telefone)$/i;
 
+/** Address the ad platforms see for a Purchase, in the browser and in the server copy: the order page without its token. */
+export const PURCHASE_PATHS = { pix: '/compra/pix-gerado/', paid: '/compra/aprovada/' } as const;
+
 export const isSecretPath = (pathname: string) => SECRET_PATH.test(pathname);
 
 /** Returns a URL safe to send to ad platforms: token pages become the checkout URL; secret query params are removed. */

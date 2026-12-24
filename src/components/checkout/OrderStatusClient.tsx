@@ -16,7 +16,8 @@ import { ThankYouCard } from './ThankYouCard';
 import { UpsellLine, upsellOpen, UpsellStep } from './UpsellStep';
 import { Card, CopyButton, cx, PrimaryButton } from './ui';
 import { PixelLoader } from '@/components/store/PixelLoader';
-import { pixel, readConsent, type PixelUser } from '@/components/store/pixel';
+import { readConsent, type PixelUser } from '@/components/store/pixel';
+import { sendPurchase } from './PurchaseBeacon';
 import type { Platform, TrackData } from '@/lib/tracking/types';
 
 /** Personalizar loja → Página de obrigado */
@@ -122,8 +123,9 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
         if (!j?.ok) return;
         const only = j.platforms.filter(p => !sent.includes(p));
         if (!only.length) return;
-        pixel.track('Purchase', j.data, j.eventId, j.user, only);
-        try { localStorage.setItem(key, [...sent, ...only].join(',')); } catch { /* ignore */ }
+        return sendPurchase(phase, { data: j.data, eventId: j.eventId, user: j.user, only }).then(() => {
+          try { localStorage.setItem(key, [...sent, ...only].join(',')); } catch { /* ignore */ }
+        });
       })
       .catch(() => {});
   }, [phase, order.number, order.token, preview]);

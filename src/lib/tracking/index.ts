@@ -9,7 +9,7 @@ import { sendGoogle } from './google';
 import { appendDeliveries, logOrderDelivery } from './log';
 import { sendMeta } from './meta';
 import { sendTiktok } from './tiktok';
-import { scrubUrl } from './url';
+import { PURCHASE_PATHS, scrubUrl } from './url';
 import { purchaseEventId, purchasePlatforms, type BrowserContext, type Customer, type Platform, type SendResult, type ServerEvent, type TrackData, type TrackEvent } from './types';
 
 // One dispatcher for the three conversion APIs. Every server event carries the SAME event_id the browser pixel used,
@@ -132,6 +132,9 @@ export async function trackOrderPurchase(orderId: number): Promise<TrackOutcome 
   if (!only.length) return {};
   const { data, customer } = await orderTrackData(o);
   const browser = fromOrderTracking(o.tracking);
+  // same address as the browser copy (PurchaseBeacon.tsx): the page where the purchase happened, not the button before it
+  const at = PURCHASE_PATHS[o.paidAt ? 'paid' : 'pix'], from = browser.eventSourceUrl || process.env.NEXT_PUBLIC_SITE_URL;
+  if (from) browser.eventSourceUrl = new URL(at, from).toString();
   const r = await trackConversion('Purchase', { eventId: purchaseEventId(o.number), data, customer, browser, orderId, only });
   if (r.blocked === 'consent' && o.paidAt) {
     await db.insert(schema.orderEvents).values({
