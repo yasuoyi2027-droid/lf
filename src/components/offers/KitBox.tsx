@@ -164,8 +164,11 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
                         <div className="mt-2 rounded-2xl p-3" style={{ background: soft(22) }}>
                           <div className="flex items-start justify-between gap-2 text-[13px]"><span className="min-w-0"><b className="line-clamp-1">{asking.title}</b><span className="text-black/70">Toque no tamanho e na cor</span></span>
                             <button type="button" onClick={() => setAsking(null)} aria-label="Fechar" className="-mr-1.5 -mt-1.5 grid size-10 shrink-0 place-items-center rounded-full border-0 bg-transparent"><X className="size-4" /></button></div>
-                          <div className="mt-2 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
-                            {(options.find(o => o.id === asking.id)?.variants ?? []).map(v => <button key={v.id} type="button" onClick={() => pick(asking, v)} className="min-h-10 rounded-xl border border-black/20 bg-white px-3.5 text-[13px] font-semibold">{v.label || 'Único'}</button>)}
+                          <div className="mt-2 flex max-h-60 flex-wrap gap-2 overflow-y-auto">
+                            {(options.find(o => o.id === asking.id)?.variants ?? []).map((v, _, all) => {
+                              const photo = v.imageUrl && all.some(x => x.imageUrl !== v.imageUrl);
+                              return <button key={v.id} type="button" onClick={() => pick(asking, v)} className={'flex min-h-10 items-center gap-2 rounded-xl border border-black/20 bg-white text-[13px] font-semibold ' + (photo ? 'py-1 pl-1 pr-3' : 'px-3.5')}>{photo && <Thumb src={v.imageUrl} className="h-12 w-9" size="36px" />}{v.label || 'Único'}</button>;
+                            })}
                           </div>
                         </div>
                       </motion.div>

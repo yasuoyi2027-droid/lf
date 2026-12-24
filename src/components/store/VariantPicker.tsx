@@ -1,5 +1,6 @@
 'use client';
 import { useThemeTexts } from './ThemeTexts';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -40,6 +41,14 @@ const findVariant = (vs: Variant[], sel: string[]) => vs.find(v => v.optionValue
 const firstVariant = (vs: Variant[]) =>
   vs.filter(v => v.available).sort((a, b) => (a.imagePosition ?? 1) - (b.imagePosition ?? 1))[0] ?? vs[0];
 
+/** Prints have no flat color to show ("Tucano", "Floral"): when every value has its own photo, the buttons are small photos. */
+function photosOf(p: PickerProduct, k: number): string[] | null {
+  const o = p.options[k];
+  if (!isColorOption(o.name) || o.values.length < 2 || o.values.every(val => swatch(val))) return null;
+  const urls = o.values.map(val => p.images[(p.variants.find(x => x.optionValues[k] === val && x.imagePosition)?.imagePosition ?? 0) - 1]?.url);
+  return urls.every(Boolean) && new Set(urls).size === urls.length ? (urls as string[]) : null;
+}
+
 export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false, kits = [], extras }: Props) {
   const { buyLabel, product: tp } = useThemeTexts();
   const { inst, pixDiscountPercent } = useStore();
@@ -63,6 +72,7 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
   };
 
   // units of this variant already in the cart count against the stock
+  const photos = useMemo(() => p.options.map((_, k) => photosOf(p, k)), [p]);
   const { items } = useCart();
   const inCart = v ? items.find(x => x.variantId === v.id)?.quantity ?? 0 : 0;
   const left = v ? Math.max(0, v.maxStock - inCart) : 0;
@@ -120,16 +130,17 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
         <div className="opt" key={o.name + k}>
           <span className="lb">{optionLabel(o.name)}: <b>{optionValueLabel(o.name, sel[k])}</b></span>
           <div className="vals" role="radiogroup" aria-label={optionLabel(o.name)}>
-            {o.values.map(val => {
+            {o.values.map((val, n) => {
               const test = [...sel]; test[k] = val;
               const tv = findVariant(p.variants, test);
               const na = !tv || !tv.available;
-              const color = isColorOption(o.name) ? swatch(val) : null;
+              const photo = photos[k]?.[n];
+              const color = !photo && isColorOption(o.name) ? swatch(val) : null;
               return (
                 <button key={val} type="button" role="radio" aria-checked={sel[k] === val} title={optionValueLabel(o.name, val) + (na ? ' (esgotado)' : '')}
-                  className={[sel[k] === val ? 'on' : '', na ? 'na' : '', color ? 'sw' : ''].join(' ')} onClick={() => choose(k, val)}>
-                  {color ? <span style={{ background: color }} /> : optionValueLabel(o.name, val)}
-                  {color && <span className="sr-only">{val}</span>}
+                  className={[sel[k] === val ? 'on' : '', na ? 'na' : '', color ? 'sw' : '', photo ? 'pic' : ''].join(' ')} onClick={() => choose(k, val)}>
+                  {photo ? <Image src={photo} alt="" width={96} height={128} sizes="64px" /> : color ? <span style={{ background: color }} /> : optionValueLabel(o.name, val)}
+                  {(color || photo) && <span className="sr-only">{val}</span>}
                 </button>
               );
             })}

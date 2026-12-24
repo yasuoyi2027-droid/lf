@@ -312,6 +312,10 @@
 .lf .opt button.on { background: rgba(0,0,0,.1); box-shadow: 0 0 0 1px #000 inset; }
 .lf .opt button.sw { width: 30px; padding: 4px; }
 .lf .opt button.sw span { display: block; width: 100%; height: 100%; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.14) inset; }
+.lf .opt button.pic { width: 56px; height: 75px; padding: 0; border-color: rgba(0,0,0,.18); border-radius: 10px; }
+.lf .opt button.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf .opt button.pic.on { border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.lf .opt button.pic.na img { opacity: .4; }
 .lf .opt button.na { color: rgba(0,0,0,.45); border-color: rgba(0,0,0,.45); }
 .lf .opt button.na:after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; border-top: 1px solid rgba(0,0,0,.45); transform: rotate(-22deg); }
 .lf .buyrow { display: flex; gap: 10px; margin-top: 34px; }
@@ -338,6 +342,9 @@
 .lf .pd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 40px; align-items: start; }
 .lf .pd-img { width: 100%; max-width: 290px; height: auto; border-radius: 16px; }
 .lf .desc p { margin: 0 0 13px; }
+.lf .desc h3 { font-size: 15px; font-weight: 700; margin: 22px 0 8px; color: var(--action); }
+.lf .desc ul { list-style: disc; margin: 0 0 13px; padding-left: 20px; }
+.lf .desc li { margin: 0 0 5px; }
 .lf .desc img { max-width: 100%; height: auto; display: inline-block; }
 .lf .desc table { border-collapse: collapse; max-width: 100%; width: auto !important; }
 .lf .desc td, .lf .desc th { border: 1px solid #888; padding: 4px; width: auto !important; }
@@ -651,6 +658,7 @@
   .lf .search > button { top: 8px; }
   .lf .opt .vals { gap: 10px; }
   .lf .opt button { height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; }
+  .lf .opt button.pic { width: 58px; height: 78px; padding: 0; border-radius: 10px; }
   .lf .opt button.sw { width: 44px; padding: 6px; }
   .lf .opt button.sw span { border-radius: 4px; }
   .lf .share a { width: 44px; height: 44px; }
