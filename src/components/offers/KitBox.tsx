@@ -11,7 +11,8 @@ import { brl } from '@/lib/money';
 import { setDiscount } from '@/lib/offers/engine';
 import { brasiliaDate, pieces, type KitView, type OfferProduct } from '@/lib/offers/types';
 import { ACTION } from './OfferBits';
-import { looksOf, PiecePicker } from './PiecePicker';
+import { looksOf } from '@/lib/offers/looks';
+import { PiecePicker } from './PiecePicker';
 
 type OV = OfferProduct['variants'][number];
 type Base = Pick<OfferProduct, 'id' | 'handle' | 'title'>;

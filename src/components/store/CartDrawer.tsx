@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCart, type CartItem } from '@/lib/cart/store';
 import { brl } from '@/lib/money';
 import { CouponField, DiscountRows, GoalBar, OfferCard, PromoCard, Savings } from '@/components/offers/OfferBits';
@@ -15,12 +15,14 @@ import { useEscape, useLockScroll } from './useLockScroll';
 import { useThemeTexts } from './ThemeTexts';
 
 /** Suggestions for the pieces in the cart; asked again only when the set of products changes. */
-function Suggestions({ productIds, onNavigate }: { productIds: number[]; onNavigate: () => void }) {
+function Suggestions({ productIds, variantIds = [], onNavigate }: { productIds: number[]; variantIds?: number[]; onNavigate: () => void }) {
   const [d, setD] = useState<{ title: string; items: OfferProduct[] } | null>(null);
   const key = [...new Set(productIds)].sort((a, b) => a - b).join(',');
+  const inCart = useRef(variantIds); // read when asking, without asking again: the card she just used must not vanish under her finger
+  useEffect(() => { inCart.current = variantIds; });
   useEffect(() => {
     const ctl = new AbortController();
-    fetch('/api/store/cart-recs/', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ productIds: key ? key.split(',').map(Number) : [] }) })
+    fetch('/api/store/cart-recs/', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ productIds: key ? key.split(',').map(Number) : [], variantIds: inCart.current.slice(0, 100) }) })
       .then(r => (r.ok ? r.json() : null)).then(j => { if (j) setD(j); }).catch(() => {});
     return () => ctl.abort();
   }, [key]);
@@ -29,7 +31,7 @@ function Suggestions({ productIds, onNavigate }: { productIds: number[]; onNavig
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} aria-label={d.title}>
       <p className="m-0 mb-2.5 text-[14px] font-bold">{d.title}</p>
       <div className="-mx-5 flex snap-x gap-2.5 overflow-x-auto px-5 pb-2 [scrollbar-width:thin]">
-        {d.items.map(p => <div key={p.id} className="flex snap-start"><OfferCard p={p} onNavigate={onNavigate} onAdded={(x, cents) => { beacon('add_to_cart', { productId: x.id, valueCents: cents }); pixelAddToCart(cents, x.id, x.title); }} /></div>)}
+        {d.items.map(p => <div key={`${p.id}-${p.look ?? ''}`} className="flex snap-start"><OfferCard p={p} onNavigate={onNavigate} onAdded={(x, cents) => { beacon('add_to_cart', { productId: x.id, valueCents: cents }); pixelAddToCart(cents, x.id, x.title); }} /></div>)}
       </div>
     </motion.section>
   );
@@ -102,7 +104,7 @@ export function CartDrawer({ top, bottom, demo }: { top?: React.ReactNode; botto
                       </motion.div>
                     ))}
                   </AnimatePresence>
-                  {offers.recs && c.items.length > 0 && <div className="mt-6"><Suggestions productIds={c.items.map(x => x.productId)} onNavigate={close} /></div>}
+                  {offers.recs && c.items.length > 0 && <div className="mt-6"><Suggestions productIds={c.items.map(x => x.productId)} variantIds={c.items.map(x => x.variantId)} onNavigate={close} /></div>}
                   {bottom && <div className="mt-5 grid gap-2.5">{bottom}</div>}
                   <div className="dc-foot">
                     {offers.couponInCart && <div className="mb-3"><CouponField applied={coupon} label={pricing?.coupon?.label ?? null} error={couponError} loading={loading && !!coupon} onApply={apply} onRemove={() => c.setCoupon(null)} /></div>}

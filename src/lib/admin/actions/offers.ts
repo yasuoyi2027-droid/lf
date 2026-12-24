@@ -99,7 +99,7 @@ const parts = {
     enabled: z.boolean(), basis: z.enum(['amount', 'pieces']),
     goals: z.array(z.object({ at: z.number().int().positive('Preencha quando a cliente ganha cada prêmio.').max(100_000_00), reward: z.enum(['percent', 'fixed', 'free_shipping', 'bundle']), value: z.number().int().min(0).max(100_000_00) })).max(4, 'O máximo é 4 prêmios.'),
   }),
-  recs: z.object({ enabled: z.boolean(), title: text(60), mode: z.enum(['auto', 'manual']), productIds: ids }),
+  recs: z.object({ enabled: z.boolean(), title: text(60), mode: z.enum(['auto', 'manual']), productIds: ids, ownOnly: ids.optional() }),
   bumps: z.array(z.object({ id: z.string().regex(/^[a-z0-9]{4,20}$/), enabled: z.boolean(), productId: id, priceCents: z.number().int().min(100, 'O preço da oferta precisa ser de pelo menos R$ 1,00.').max(100_000_00), title: text(60), text: text(160), when: z.enum(['other', 'same']).optional() })).max(3, 'O máximo é 3 ofertas.'),
   upsell: z.object({
     enabled: z.boolean(), minutes: z.number().int().min(1, 'O tempo precisa ser de pelo menos 1 minuto.').max(24 * 60, 'O tempo máximo é 24 horas.'), title: text(80), text: text(240), buttonLabel: text(30), declineLabel: text(30).optional(),

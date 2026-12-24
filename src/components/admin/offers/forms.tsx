@@ -113,6 +113,10 @@ export function RecsForm({ initial, products, sample }: { initial: OfferSettings
             <CardTitle description="Só aparecem peças com estoque e que ainda não estão no carrinho.">Quais peças sugerir?</CardTitle>
             <PickMode mode={v.mode} ids={v.productIds} products={products} onChange={set} autoText="Primeiro o que completa uma promoção, depois o que combina e o que mais vende" />
           </Card>
+          <Card>
+            <CardTitle description="Com uma destas no carrinho, a cliente vê só os outros modelos e cores dela, nenhuma outra peça.">Peças que sugerem só elas mesmas</CardTitle>
+            <OrderedProducts ids={v.ownOnly ?? []} onChange={ownOnly => set({ ownOnly })} products={products} />
+          </Card>
         </>}
         aside={
           <PreviewCard note={v.mode === 'manual' ? 'Exemplo com peças da loja. As suas aparecem depois de salvar.' : undefined}>

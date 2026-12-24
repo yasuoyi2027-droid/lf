@@ -1,5 +1,6 @@
 import 'server-only';
 // Offers read model: active promotions, product data for the offer widgets and the thank-you coupon.
+import { looksOf } from './looks';
 import { cache } from 'react';
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { db, schema } from '@/lib/db';
@@ -116,9 +117,21 @@ async function autoPicks(inCart: number[], limit: number, only: Set<number> | nu
   return (await offerProducts(rows.map(r => Number(r.id)))).filter(p => !cart.has(p.id));
 }
 
-export async function cartSuggestions(inCart: number[], limit = 8): Promise<{ title: string; items: OfferProduct[] }> {
+/** One card for each version of the piece that is not in the cart yet. */
+async function ownLooks(ids: number[], variantIds: number[]): Promise<OfferProduct[]> {
+  const has = new Set(variantIds);
+  return (await offerProducts(ids)).flatMap(p => looksOf(p.variants).filter(l => !l.variants.some(x => has.has(x.v.id))).map(l => {
+    const variants = l.variants.map(x => x.v), cheap = variants.reduce((a, b) => (b.priceCents < a.priceCents ? b : a));
+    return { ...p, look: l.name, imageUrl: l.photo ?? p.imageUrl, priceCents: cheap.priceCents, compareAtCents: cheap.compareAtCents, variants };
+  }));
+}
+
+export async function cartSuggestions(inCart: number[], variantIds: number[] = [], limit = 8): Promise<{ title: string; items: OfferProduct[] }> {
   const { recs } = (await getSettings()).offers;
   if (!recs.enabled) return { title: '', items: [] };
+  const own = [...new Set(inCart)].filter(i => recs.ownOnly?.includes(i));
+  const looks = own.length ? await ownLooks(own, variantIds) : [];
+  if (looks.length) return { title: recs.title, items: looks.slice(0, 20) };
   const items = recs.mode === 'manual' ? (await offerProducts(recs.productIds)).filter(p => !inCart.includes(p.id)) : await autoPicks(inCart, limit);
   return { title: recs.title, items: items.slice(0, limit) };
 }

@@ -36,7 +36,8 @@ export type OfferSettings = {
   couponInCart: boolean;
   confetti: boolean;
   bar: { enabled: boolean; basis: 'amount' | 'pieces'; goals: Goal[] };
-  recs: { enabled: boolean; title: string; mode: 'auto' | 'manual'; productIds: number[] };
+  /** `ownOnly`: with one of these pieces in the cart, the suggestions are the other versions of it, nothing else */
+  recs: { enabled: boolean; title: string; mode: 'auto' | 'manual'; productIds: number[]; ownOnly?: number[] };
   bumps: Bump[];
   upsell: UpsellSettings;
   thanks: { enabled: boolean; percent: number; hours: number; title: string; text: string; mode: 'auto' | 'manual'; productIds: number[] };
@@ -87,6 +88,8 @@ export type CartOffers = {
 
 /** Product as shown in suggestions, checkout offer and thank-you page. Only variants in stock. */
 export type OfferProduct = {
+  /** set when the card is one version of the piece ("Tucano"); `variants` are then only its sizes */
+  look?: string;
   id: number; handle: string; title: string; imageUrl: string | null; priceCents: number; compareAtCents: number | null;
   variants: { id: number; label: string; priceCents: number; compareAtCents: number | null; maxStock: number; imageUrl: string | null }[];
 };

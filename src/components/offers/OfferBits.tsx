@@ -139,9 +139,9 @@ export function OfferCard({ p, onNavigate, width = 150, onAdded }: { p: OfferPro
   };
   return (
     <div className="relative flex shrink-0 flex-col overflow-hidden rounded-2xl border border-black/[.07] bg-white" style={{ width }}>
-      <Link href={`/produtos/${p.handle}/`} onClick={onNavigate} className="relative block aspect-[3/4] w-full bg-black/5">{p.imageUrl && <Image src={p.imageUrl} alt={p.title} fill sizes="180px" className="object-cover" />}</Link>
+      <Link href={`/produtos/${p.handle}/`} onClick={onNavigate} className="relative block aspect-[3/4] w-full bg-black/5">{p.imageUrl && <Image src={p.imageUrl} alt={p.look ? `${p.title}, ${p.look}` : p.title} fill sizes="180px" className="object-cover" />}</Link>
       <div className="flex flex-1 flex-col gap-1 p-2.5">
-        <p className="m-0 line-clamp-2 min-h-[2.4em] text-[12px] leading-tight">{p.title}</p>
+        <p className="m-0 line-clamp-2 min-h-[2.4em] text-[12px] leading-tight">{p.look ? <b>{p.look}</b> : p.title}</p>
         <p className="m-0 mt-auto text-[14px] font-bold" style={{ color: ACTION }}>{p.compareAtCents && <s className="mr-1 text-[11px] font-normal text-black/55">{brl(p.compareAtCents)}</s>}{brl(p.priceCents)}</p>
         <button type="button" onClick={() => (p.variants.length === 1 ? add(p.variants[0]) : setOpen(true))} className="flex h-10 items-center justify-center gap-1 rounded-full border text-[12px] font-bold"
           style={ok ? { background: '#1f7a4a', color: '#fff', borderColor: '#1f7a4a' } : { background: '#fff', color: ACTION, borderColor: ACTION }}>
