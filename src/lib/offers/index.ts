@@ -57,13 +57,15 @@ export async function kitsFor(productId: number): Promise<KitView[]> {
   return Promise.all(mine.filter(p => (p.rank ?? 2) === top).sort((a, b) => a.qty - b.qty || a.id - b.id).slice(0, 3).map(async p => {
     const counts = (id: number) => !p.productIds || p.productIds.has(id);
     let products: OfferProduct[] = [];
-    if (!p.sameProduct && p.kit.productIds.length) products = await offerProducts(p.kit.productIds.filter(counts));
+    const ownOnly = !p.sameProduct && p.kit.ownOnly.includes(productId);
+    if (ownOnly) products = await offerProducts([productId]);
+    else if (!p.sameProduct && p.kit.productIds.length) products = await offerProducts(p.kit.productIds.filter(counts));
     else if (!p.sameProduct) {
       const [own, others] = await Promise.all([offerProducts([productId]), autoPicks([productId], 11, p.productIds)]);
       products = (own[0]?.variants.length ?? 0) > 1 ? [...own, ...others] : [...others, ...own]; // the same piece in another color comes first
     }
     return {
-      id: p.id, name: p.name, title: p.kit.title || p.name, text: p.kit.text || kitText({ ...p, sameProduct: p.kit.sameProduct }), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes,
+      id: p.id, name: p.name, title: p.kit.title || p.name, text: p.kit.text || (ownOnly ? kitText({ ...p, sameProduct: false }).replace('Pode misturar.', 'Pode misturar modelos e tamanhos.') : kitText({ ...p, sameProduct: p.kit.sameProduct })), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes,
       sameProduct: p.kit.sameProduct, endsAt: p.endsAt?.toISOString() ?? null, countIds: p.productIds ? [...p.productIds] : null, products,
     };
   }));

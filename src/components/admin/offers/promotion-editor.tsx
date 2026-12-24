@@ -154,6 +154,13 @@ export function PromotionEditor({ initial, draft, others, offers, stats, product
                 {pickBox && <div className="mt-3"><OrderedProducts ids={kit.productIds.filter(x => eligible.some(e => e.id === x))} onChange={productIds => setKit({ productIds })} products={eligible} emptyText={eligible.length ? 'Nenhum escolhido: por enquanto a loja escolhe.' : 'Primeiro escolha em quais produtos a promoção vale.'} /></div>}
               </div>
             )}
+            {!kit.sameProduct && (
+              <div className="mt-4 border-t border-gray-100 pt-4">
+                <p className="text-[13px] font-medium text-gray-700">Produtos que mostram só as próprias versões</p>
+                <p className="mb-2 mt-0.5 text-xs leading-relaxed text-gray-500">Na página deles, o quadro traz só as cores, estampas e tamanhos do próprio produto, sem outras peças.</p>
+                <OrderedProducts ids={kit.ownOnly.filter(x => eligible.some(e => e.id === x))} onChange={ownOnly => setKit({ ownOnly })} products={eligible} emptyText="Nenhum: todos mostram outras peças também." />
+              </div>
+            )}
             <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4">
               <p className="text-[13px] font-medium text-gray-700">Mostrar em mais lugares?</p>
               <Switch checked={kit.onCards} onChange={onCards => setKit({ onCards })} label="Etiqueta na foto dos produtos, nas listas da loja" />
@@ -275,7 +282,7 @@ function KitPreview({ p, eligible }: { p: PromotionInput; eligible: PickerProduc
       {!ready ? <p className="py-6 text-center text-[13px] text-black/60">{!key ? 'Escolha os produtos para ver o quadro.' : !(p.value > 0) ? 'Preencha o valor para ver o quadro.' : data?.key === key ? eligible.length === 1 ? 'Este produto está sem estoque.' : 'Estes produtos estão sem estoque.' : 'Carregando…'}</p> : (
         <div className="-mt-6">
           <KitBox key={`${p.qty}-${kit.sameProduct}-${main.id}`} preview product={main} current={main.variants[0]} own={main.variants}
-            kit={{ id: 0, name: p.name, title: kit.title || p.name || 'Nome da promoção', text: kit.text || kitText({ ...p, sameProduct: kit.sameProduct }), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes, sameProduct: kit.sameProduct, endsAt: p.endsAt ? `${p.endsAt}T23:59:00-03:00` : null, countIds: null, products: box.flatMap(i => data!.list.filter(x => x.id === i)) }} />
+            kit={{ id: 0, name: p.name, title: kit.title || p.name || 'Nome da promoção', text: kit.text || kitText({ ...p, sameProduct: kit.sameProduct }), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes, sameProduct: kit.sameProduct, endsAt: p.endsAt ? `${p.endsAt}T23:59:00-03:00` : null, countIds: null, products: kit.ownOnly.includes(main.id) ? [main] : box.flatMap(i => data!.list.filter(x => x.id === i)) }} />
         </div>
       )}
     </PreviewCard>

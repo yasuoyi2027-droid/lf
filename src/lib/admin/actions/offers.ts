@@ -31,7 +31,7 @@ const promoSchema = z.object({
   startsAt: ymd, endsAt: ymd, isActive: z.boolean(),
   kit: z.object({
     sameProduct: z.boolean(), title: z.string().trim().max(60, 'O título do quadro precisa ter até 60 letras.'), text: z.string().trim().max(160, 'O texto do quadro precisa ter até 160 letras.'),
-    productIds: z.array(id).max(24, 'Escolha até 24 produtos para o quadro.').transform(a => [...new Set(a)]), onCards: z.boolean(), inCart: z.boolean(),
+    productIds: z.array(id).max(24, 'Escolha até 24 produtos para o quadro.').transform(a => [...new Set(a)]), ownOnly: z.array(id).max(200).default([]).transform(a => [...new Set(a)]), onCards: z.boolean(), inCart: z.boolean(),
   }),
 });
 

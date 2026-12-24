@@ -58,7 +58,9 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
   }
   const options = kit.products.map(p => ({ ...p, variants: p.variants.filter(v => free(v) > 0) })).filter(p => p.variants.length);
   const need = kit.qty - slots.length;
-  const open = asking && options.find(o => o.id === asking.id);
+  // only this product to choose from: its versions are shown right away
+  const solo = kit.products.length === 1 && kit.products[0].id === product.id;
+  const open = solo ? options[0] : asking && options.find(o => o.id === asking.id);
   if (need > 0 && !options.length) return null;
 
   if (!preview && kit.maxTimes != null && sets >= kit.maxTimes) {
@@ -143,9 +145,9 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
                 <motion.div key="choose" ref={strip} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="-mx-4 scroll-mt-40 overflow-hidden">
                   {open ? (
                     <div className="mt-4 px-4 py-4" style={{ background: soft(18) }}>
-                      <button type="button" onClick={() => setAsking(null)} className="-ml-1 -mt-1 mb-2 flex h-9 items-center gap-1 border-0 bg-transparent p-0 text-[13px] font-semibold" style={{ color: ACTION }}><ChevronLeft className="size-4" aria-hidden />Ver outras peças</button>
-                      <div className="mb-3.5 flex items-baseline justify-between gap-3 text-[14px]"><b className="min-w-0">{open.title}</b><b className="shrink-0" style={{ color: ACTION }}>{brl(open.priceCents)}</b></div>
-                      <PiecePicker key={open.id} variants={open.variants} onPick={v => pick(open, v)} />
+                      {solo ? <p className="m-0 mb-3 text-[15px] font-bold">{need === 1 ? 'Escolha mais 1' : `Escolha mais ${need}`}</p> : <><button type="button" onClick={() => setAsking(null)} className="-ml-1 -mt-1 mb-2 flex h-9 items-center gap-1 border-0 bg-transparent p-0 text-[13px] font-semibold" style={{ color: ACTION }}><ChevronLeft className="size-4" aria-hidden />Ver outras peças</button>
+                      <div className="mb-3.5 flex items-baseline justify-between gap-3 text-[14px]"><b className="min-w-0">{open.title}</b><b className="shrink-0" style={{ color: ACTION }}>{brl(open.priceCents)}</b></div></>}
+                      <PiecePicker key={`${open.id}-${slots.length}`} variants={open.variants} onPick={v => pick(open, v)} />
                     </div>
                   ) : (
                     <>

@@ -19,10 +19,12 @@ export type KitConfig = {
   title: string; text: string;
   /** products she can add in the box, in this order; empty = the store chooses */
   productIds: number[];
+  /** on the page of these products the box only offers their own versions (print, color, size), nothing else */
+  ownOnly: number[];
   /** label on the product cards / progress card in the cart and at the checkout */
   onCards: boolean; inCart: boolean;
 };
-export const KIT_DEFAULTS: KitConfig = { sameProduct: false, title: '', text: '', productIds: [], onCards: false, inCart: false };
+export const KIT_DEFAULTS: KitConfig = { sameProduct: false, title: '', text: '', productIds: [], ownOnly: [], onCards: false, inCart: false };
 
 export type OfferSettings = {
   kits: Record<string, KitConfig>;
