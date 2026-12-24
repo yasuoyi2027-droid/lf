@@ -13,7 +13,7 @@ export function privacyPolicyHtml(storeName: string): string {
 <ul>
 <li><strong>Na compra:</strong> nome, e-mail, telefone, CPF, endereço de entrega e os produtos comprados.</li>
 <li><strong>No pagamento:</strong> os dados do cartão são digitados direto no ambiente seguro do meio de pagamento (Mercado Pago / Appmax) e <strong>não ficam guardados na loja</strong>. Guardamos só a bandeira e os 4 últimos números.</li>
-<li><strong>Na navegação:</strong> endereço IP, tipo de aparelho e navegador, páginas visitadas e a origem da visita (por exemplo, um anúncio). Cookies de marketing só depois que você clica em “Aceitar”.</li>
+<li><strong>Na navegação:</strong> endereço IP, tipo de aparelho e navegador, páginas visitadas e a origem da visita (por exemplo, um anúncio). Usamos também cookies de medição e anúncios (veja o item 8).</li>
 <li><strong>Quando você fala com a gente:</strong> o que você escreve no formulário de contato, na avaliação de produto ou na newsletter.</li>
 <li><strong>Carrinho não finalizado:</strong> se você preenche seu contato no checkout e não termina a compra, guardamos nome, e-mail, telefone e os produtos escolhidos.</li>
 <li><strong>“Avise-me quando chegar”:</strong> o WhatsApp ou e-mail que você deixa para saber quando a peça voltar.</li>
@@ -37,7 +37,7 @@ export function privacyPolicyHtml(storeName: string): string {
 <h2>7. Segurança</h2>
 <p>Usamos conexão criptografada (HTTPS), o CPF é guardado criptografado, o acesso ao painel da loja exige senha, e cada pessoa da equipe só vê o necessário.</p>
 <h2>8. Cookies</h2>
-<p>Usamos cookies essenciais (carrinho, sessão) e, só com o seu “Aceitar”, cookies de medição e anúncios (Meta, TikTok, Google, UTMify). Você pode mudar de ideia apagando os cookies do navegador.</p>
+<p>Usamos cookies essenciais (carrinho, sessão) e cookies de medição e anúncios (Meta, TikTok, Google, UTMify), que servem para saber quais anúncios trouxeram visitas e compras. Você pode apagar ou bloquear os cookies nas configurações do seu navegador.</p>
 <h2>9. Mudanças</h2>
 <p>Se esta política mudar, a data no topo será atualizada.</p>`;
 }

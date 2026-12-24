@@ -5,6 +5,7 @@ import { db, schema } from '@/lib/db';
 import { getIntegration } from '@/lib/integrations';
 import { PRIVACY_PAGE_HANDLE } from '@/lib/privacy-template';
 import { getSettings } from '@/lib/settings';
+import { readTrackingOptions } from '@/lib/tracking/config';
 import { filterMenu } from '@/lib/catalog';
 import { getStoreTheme } from '@/lib/theme/store';
 import { actionColor, darkEnough, readableOn } from '@/lib/colors';
@@ -49,9 +50,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const [s, { doc, preview }, utmify, privacyPage] = await Promise.all([
+  const [s, { doc, preview }, utmify, notice, privacyPage] = await Promise.all([
     getSettings(), getStoreTheme(),
     getIntegration('utmify').then(i => i.enabled, () => false), // enabled flag only, the config never reaches the client
+    readTrackingOptions().then(o => o.pixelWhen === 'accept', () => true), // the cookie notice exists only when the pixels wait for it
     db.select({ id: schema.pages.id }).from(schema.pages).where(and(eq(schema.pages.handle, PRIVACY_PAGE_HANDLE), eq(schema.pages.isVisible, true))).limit(1).then(r => r.length > 0, () => false),
   ]);
   const g = doc.global;
@@ -90,11 +92,11 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           : assistant ? <Assistant data={s.assistant} whatsapp={s.contact.whatsapp} preview={preview} /> : g.whatsappButton && <WhatsAppButton phone={s.contact.whatsapp} />}
         <CartDrawer top={area('cart.top')} bottom={area('cart.bottom')} demo={demo} />
         <QuickView />
-        <CookieConsent tracking={s.tracking} utmify={utmify} privacyHref={privacyPage ? `/${PRIVACY_PAGE_HANDLE}/` : null} />
+        <CookieConsent notice={notice} utmify={utmify} privacyHref={privacyPage ? `/${PRIVACY_PAGE_HANDLE}/` : null} />
         <Suspense fallback={null}><Analytics /></Suspense>
         {!preview && <Presence />}
         {preview && <EditorBridge />}
-        {/* UTMify (carries utm_* / src / sck into every link) is loaded by CookieConsent, only after "Aceitar". */}
+        {/* UTMify (carries utm_* / src / sck into every link) is loaded by CookieConsent, with the pixels. */}
       </div>
       </ThemeTextsProvider>
     </StoreProvider>

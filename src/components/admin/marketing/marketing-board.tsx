@@ -275,8 +275,8 @@ function WhenCard({ options }: { options: TrackingOptions }) {
 }
 
 const START = [
-  { v: 'accept', t: 'Só depois do “Aceitar”', d: 'Mais seguro na lei (LGPD). Quem não responde o aviso de cookies não aparece no pixel.' },
-  { v: 'visit', t: 'Assim que ela entra na loja', d: 'Conta também quem não respondeu o aviso. Se ela tocar em Recusar, para na hora.' },
+  { v: 'accept', t: 'Só depois do “Aceitar”', d: 'A loja mostra o aviso de cookies. Quem não responde não aparece no pixel. Mais seguro na lei (LGPD).' },
+  { v: 'visit', t: 'Assim que ela entra na loja', d: 'Sem aviso de cookies: conta todo mundo desde a entrada.' },
 ] as const;
 
 /** When the pixels start for a visitor who has not answered the cookie notice. */
@@ -312,7 +312,7 @@ function ConsentCard({ options }: { options: TrackingOptions }) {
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#dcaeb5]/35 text-[#5a1f2d]"><ShieldCheck className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1 space-y-2 text-[13px] leading-relaxed text-gray-600">
           <p className="text-sm font-semibold text-gray-900">Privacidade (LGPD)</p>
-          <p>{options.pixelWhen === 'visit' ? 'Os pixels ligam assim que a cliente entra na loja, com o aviso de cookies na tela.' : <>Os pixels só ligam depois que a cliente clica em <b>Aceitar</b> no aviso de cookies.</>} Se ela clicar em <b>Recusar</b>, nada vai para a Meta, o TikTok ou o Google: nem pelo navegador, nem pelo servidor.</p>
+          <p>{options.pixelWhen === 'visit' ? <>Os pixels ligam assim que a cliente entra na loja, e o aviso de cookies não aparece. Só fica de fora quem já tinha clicado em <b>Recusar</b> antes.</> : <>Os pixels só ligam depois que a cliente clica em <b>Aceitar</b> no aviso de cookies. Se ela clicar em <b>Recusar</b>, nada vai para a Meta, o TikTok ou o Google: nem pelo navegador, nem pelo servidor.</>}</p>
           <p>A única exceção é a <b>compra</b>: ela é um pedido feito na loja, então pode ser avisada usando os dados do próprio pedido (e-mail, telefone e cidade, sempre embaralhados, que ninguém consegue ler), sem cookies nem identificadores do navegador. Se preferir não enviar nem isso, desligue abaixo.</p>
           <div className="pt-1">
             <Switch checked={on} disabled={pending} onChange={v => { setOn(v); run(() => saveTrackingOptionsAction({ ...options, purchaseWithoutConsent: v })); }}
