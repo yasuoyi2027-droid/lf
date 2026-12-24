@@ -2,16 +2,16 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { loadTrackingConfig } from './config';
-import { CONSENT_COOKIE, readBrowserContext, toOrderTracking } from './context';
+import { consentFrom, readBrowserContext, toOrderTracking } from './context';
 import { queueConversion } from './index';
-import type { TrackEvent } from './types';
+import { mayTrackWith, type TrackEvent } from './types';
 import { scrubUrl } from './url';
 
 /** Called by createOrder (inside the checkout request): browser context saved in orders.tracking. Never throws. */
 export async function captureCheckoutContext(): Promise<Record<string, string | boolean | undefined>> {
   try {
     const cfg = await loadTrackingConfig();
-    return toOrderTracking(await readBrowserContext({ ga4Id: cfg.google?.ga4Id }));
+    return toOrderTracking(await readBrowserContext({ ga4Id: cfg.google?.ga4Id, beforeAnswer: cfg.options.pixelWhen === 'visit' }));
   } catch (e) {
     console.error('[tracking] contexto do checkout', e);
     return {};
@@ -40,18 +40,20 @@ const sameOrigin = (url: string | undefined, req: Request) => {
 };
 
 /**
- * Validates one browser event and queues the server copy (same event_id). Only with consent (lf_consent=accepted).
+ * Validates one browser event and queues the server copy (same event_id). Never after a "Recusar"; before the answer only when the owner chose so (pixelWhen).
  * Also makes sure the first-party _fbp/_fbc cookies exist (Meta recommends setting them server-side when the pixel is blocked).
  * Returns cookies to set on the response.
  */
 export async function handleBrowserEvent(req: Request, input: BrowserEventInput): Promise<{ queued: boolean; setCookies: { name: string; value: string }[] }> {
   const jar = await cookies();
-  if (jar.get(CONSENT_COOKIE)?.value !== 'accepted') return { queued: false, setCookies: [] };
+  if (consentFrom(jar) === 'declined') return { queued: false, setCookies: [] };
   const ua = req.headers.get('user-agent') || '';
   if (/bot|crawl|spider|preview|lighthouse|headless/i.test(ua)) return { queued: false, setCookies: [] };
   const cfg = await loadTrackingConfig();
   if (!cfg.meta && !cfg.tiktok && !cfg.google) return { queued: false, setCookies: [] };
-  const browser = await readBrowserContext({ ga4Id: cfg.google?.ga4Id, url: sameOrigin(input.url, req) });
+  const beforeAnswer = cfg.options.pixelWhen === 'visit';
+  if (!mayTrackWith(consentFrom(jar), beforeAnswer)) return { queued: false, setCookies: [] };
+  const browser = await readBrowserContext({ ga4Id: cfg.google?.ga4Id, url: sameOrigin(input.url, req), beforeAnswer });
   if (input.referrer) browser.referrer = scrubUrl(input.referrer);
   const setCookies: { name: string; value: string }[] = [];
   if (cfg.meta) {

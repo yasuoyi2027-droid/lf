@@ -33,6 +33,8 @@ export type PublicTrackingConfig = {
   meta: { pixelId: string } | null;
   tiktok: { pixelCode: string } | null;
   google: { ga4Id: string | null; adsId: string | null; adsPurchaseLabel: string | null } | null;
+  /** pixels also run for who has not answered the cookie notice yet (TrackingOptions.pixelWhen = 'visit') */
+  beforeAnswer?: boolean;
 };
 
 export type Delivery = {
@@ -55,8 +57,12 @@ export type TrackingOptions = {
   purchaseWithoutConsent: boolean;
   /** Meta and TikTok count the purchase when the Pix is created ('pix') or only when it is paid ('paid'). Google is always 'paid' (it is the revenue report). */
   purchaseWhen: 'pix' | 'paid';
+  /** LGPD: pixels start only after "Aceitar" ('accept') or with the visit, until she says "Recusar" ('visit'). The owner decides. */
+  pixelWhen: 'accept' | 'visit';
 };
-export const DEFAULT_TRACKING_OPTIONS: TrackingOptions = { purchaseWithoutConsent: true, purchaseWhen: 'pix' };
+/** The one rule for the cookie answer, for the browser and the server. A "no" is always a no. */
+export const mayTrackWith = (consent: 'accepted' | 'declined' | 'pending' | null | undefined, beforeAnswer: boolean) => consent === 'accepted' || (consent !== 'declined' && beforeAnswer);
+export const DEFAULT_TRACKING_OPTIONS: TrackingOptions = { purchaseWithoutConsent: true, purchaseWhen: 'pix', pixelWhen: 'accept' };
 
 /** Platforms that count this order as a purchase now. Each one gets it once: the paid order does not repeat what the Pix already sent. */
 export function purchasePlatforms(o: { paid: boolean; paymentMethod: string; hasPix: boolean }, when: TrackingOptions['purchaseWhen']): Platform[] {

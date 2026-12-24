@@ -1,9 +1,9 @@
 'use client';
 // Browser side of the conversion tracking. Every fbq / ttq / gtag call goes through `pixel.track(event, data, eventId)`.
-// Nothing third-party loads before the visitor accepts cookies (LGPD). The pixel ids come from /api/track/config/
+// Nothing third-party loads after a "Recusar", nor before the answer unless the owner chose so (Marketing > "Quando o pixel começa a contar"). The pixel ids come from /api/track/config/
 // (public ids only, never tokens). Each event uses an event_id that the server copy (Conversions API) repeats, so the
 // platforms count it once. See src/lib/tracking/ for the server side.
-import type { Platform, PublicTrackingConfig, TrackData, TrackEvent } from '@/lib/tracking/types';
+import { mayTrackWith, type Platform, type PublicTrackingConfig, type TrackData, type TrackEvent } from '@/lib/tracking/types';
 import { isSecretPath, scrubUrl } from '@/lib/tracking/url';
 
 /* ---------------- consent (localStorage + cookie the server reads) ---------------- */
@@ -54,6 +54,15 @@ const safe = (s: string | null | undefined) => (s ?? '').replace(/[^A-Za-z0-9_-]
 
 let cfg: PublicTrackingConfig | null = null;
 let state: 'idle' | 'loading' | 'ready' | 'off' = 'idle';
+let asked: Promise<PublicTrackingConfig | null> | null = null;
+/** Public ids + whether the pixels run before the cookie answer. Asked once per page load. */
+const getConfig = () => (asked ??= fetch('/api/track/config/', { cache: 'no-store' }).then(r => (r.ok ? (r.json() as Promise<PublicTrackingConfig>) : null)).catch(() => null));
+
+/** May this visitor be measured now? */
+export async function mayTrack(): Promise<boolean> {
+  const c = readConsent();
+  return c ? c === 'accepted' : mayTrackWith(c, !!(await getConfig())?.beforeAnswer);
+}
 const queue: (() => void)[] = [];
 
 // The page CSP is nonce-based: inline snippets carry the page's nonce (read from a Next.js script tag).
@@ -161,14 +170,15 @@ function fire(event: TrackEvent, d: TrackData, eventId: string, user?: PixelUser
 export const pixel = {
   /** Loads the pixels (once). Only after consent. */
   async init(): Promise<void> {
-    if (state === 'loading' || state === 'ready' || readConsent() !== 'accepted' || onTokenPage()) return;
+    if (state === 'loading' || state === 'ready' || readConsent() === 'declined' || onTokenPage()) return;
     state = 'loading';
-    try {
-      const r = await fetch('/api/track/config/', { cache: 'no-store' });
-      cfg = r.ok ? ((await r.json()) as PublicTrackingConfig) : null;
-    } catch { cfg = null; }
+    cfg = await getConfig();
+    const now = readConsent(); // she may have answered meanwhile
+    if (!mayTrackWith(now, !!cfg?.beforeAnswer)) { state = now === 'declined' ? 'off' : 'idle'; return; }
+    if (now === null) flushServerCopies();
     if (!cfg || (!cfg.meta && !cfg.tiktok && !cfg.google)) { state = 'ready'; queue.length = 0; return; }
     inject(cfg);
+    if (now === 'accepted') (window as W).fbq?.('consent', 'grant'); // she had refused and changed her mind
     state = 'ready';
     queue.splice(0).forEach(f => f());
   },
@@ -178,7 +188,10 @@ export const pixel = {
     const run = () => fire(event, data, eventId, user, only);
     if (state === 'ready') run(); else if (queue.length < 50) queue.push(run);
   },
-  drop() { state = 'off'; queue.length = 0; },
+  drop() {
+    try { if (state === 'ready') (window as W).fbq?.('consent', 'revoke'); } catch { /* ignore */ } // it was already running
+    state = 'off'; queue.length = 0;
+  },
 };
 
 /* ---------------- server copy (Conversions API) ---------------- */
@@ -201,15 +214,17 @@ export function serverCopyMode(body: ServerCopy): 'now' | 'queued' | 'dropped' {
   const c = readConsent();
   if (c === 'accepted') return 'now';
   if (c === 'declined') return 'dropped';
+  if (cfg?.beforeAnswer) return 'now';
   if (pendingServer.length < 20) pendingServer.push(body);
   return 'queued';
 }
+const flushServerCopies = () => pendingServer.splice(0).forEach(postServerCopy);
 subscribeConsentInternal();
 function subscribeConsentInternal() {
   if (typeof window === 'undefined') return;
   listeners.add(() => {
     const c = readConsent();
-    if (c === 'accepted') pendingServer.splice(0).forEach(postServerCopy);
+    if (c === 'accepted') flushServerCopies();
     else if (c === 'declined') pendingServer.length = 0;
   });
 }

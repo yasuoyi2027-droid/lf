@@ -108,6 +108,7 @@ export function MarketingBoard({ platforms, options, initialOpen }: { platforms:
         {platforms.map((p, i) => <PlatformCard key={p.id} view={p} index={i} onOpen={() => setOpen(p.id)} />)}
       </div>
       <WhenCard options={options} />
+      <StartCard options={options} />
       <ConsentCard options={options} />
       {openView && <ConfigDrawer key={openView.id} view={openView} onClose={close} />}
     </div>
@@ -273,6 +274,34 @@ function WhenCard({ options }: { options: TrackingOptions }) {
   );
 }
 
+const START = [
+  { v: 'accept', t: 'Só depois do “Aceitar”', d: 'Mais seguro na lei (LGPD). Quem não responde o aviso de cookies não aparece no pixel.' },
+  { v: 'visit', t: 'Assim que ela entra na loja', d: 'Conta também quem não respondeu o aviso. Se ela tocar em Recusar, para na hora.' },
+] as const;
+
+/** When the pixels start for a visitor who has not answered the cookie notice. */
+function StartCard({ options }: { options: TrackingOptions }) {
+  const [start, setStart] = useState(options.pixelWhen);
+  const { run, pending } = useRunAction();
+  useEffect(() => { setStart(options.pixelWhen); }, [options.pixelWhen]);
+  const pick = (v: TrackingOptions['pixelWhen']) => { if (v === start) return; setStart(v); run(() => saveTrackingOptionsAction({ ...options, pixelWhen: v })); };
+  return (
+    <Card>
+      <p className="text-sm font-semibold text-gray-900">Quando o pixel começa a contar?</p>
+      <div role="radiogroup" aria-label="Quando o pixel começa a contar" className="mt-3 grid gap-2 sm:grid-cols-2">
+        {START.map(o => (
+          <button key={o.v} type="button" role="radio" aria-checked={start === o.v} disabled={pending} onClick={() => pick(o.v)}
+            className={cx('rounded-xl border p-3.5 text-left transition', start === o.v ? 'border-[#7a2e3f] bg-[#dcaeb5]/10 ring-1 ring-[#7a2e3f]' : 'border-gray-200 hover:bg-gray-50')}>
+            <span className="block text-[14px] font-semibold text-gray-900">{o.t}</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-gray-600">{o.d}</span>
+          </button>
+        ))}
+      </div>
+      {start === 'visit' && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-900">Muitas lojas usam assim, mas a orientação da autoridade de dados é pedir o aceite antes para cookies de anúncio. A escolha e o risco são da loja. Ajuste também o texto da sua política de privacidade.</p>}
+    </Card>
+  );
+}
+
 function ConsentCard({ options }: { options: TrackingOptions }) {
   const [on, setOn] = useState(options.purchaseWithoutConsent);
   const { run, pending } = useRunAction();
@@ -283,7 +312,7 @@ function ConsentCard({ options }: { options: TrackingOptions }) {
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#dcaeb5]/35 text-[#5a1f2d]"><ShieldCheck className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1 space-y-2 text-[13px] leading-relaxed text-gray-600">
           <p className="text-sm font-semibold text-gray-900">Privacidade (LGPD)</p>
-          <p>Os pixels só ligam depois que a cliente clica em <b>Aceitar</b> no aviso de cookies. Se ela clicar em <b>Recusar</b>, nada vai para a Meta, o TikTok ou o Google: nem pelo navegador, nem pelo servidor.</p>
+          <p>{options.pixelWhen === 'visit' ? 'Os pixels ligam assim que a cliente entra na loja, com o aviso de cookies na tela.' : <>Os pixels só ligam depois que a cliente clica em <b>Aceitar</b> no aviso de cookies.</>} Se ela clicar em <b>Recusar</b>, nada vai para a Meta, o TikTok ou o Google: nem pelo navegador, nem pelo servidor.</p>
           <p>A única exceção é a <b>compra</b>: ela é um pedido feito na loja, então pode ser avisada usando os dados do próprio pedido (e-mail, telefone e cidade, sempre embaralhados, que ninguém consegue ler), sem cookies nem identificadores do navegador. Se preferir não enviar nem isso, desligue abaixo.</p>
           <div className="pt-1">
             <Switch checked={on} disabled={pending} onChange={v => { setOn(v); run(() => saveTrackingOptionsAction({ ...options, purchaseWithoutConsent: v })); }}

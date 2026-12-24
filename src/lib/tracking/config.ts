@@ -67,6 +67,7 @@ export async function publicTrackingConfig(): Promise<PublicTrackingConfig> {
     meta: c.meta ? { pixelId: c.meta.pixelId } : null,
     tiktok: c.tiktok ? { pixelCode: c.tiktok.pixelCode } : null,
     google: c.google ? { ga4Id: c.google.ga4Id ?? null, adsId: c.google.adsId ?? null, adsPurchaseLabel: c.google.adsPurchaseLabel ?? null } : null,
+    beforeAnswer: c.options.pixelWhen === 'visit',
   };
 }
 

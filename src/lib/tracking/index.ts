@@ -10,7 +10,7 @@ import { appendDeliveries, logOrderDelivery } from './log';
 import { sendMeta } from './meta';
 import { sendTiktok } from './tiktok';
 import { PURCHASE_PATHS, scrubUrl } from './url';
-import { purchaseEventId, purchasePlatforms, type BrowserContext, type Customer, type Platform, type SendResult, type ServerEvent, type TrackData, type TrackEvent } from './types';
+import { purchaseEventId, purchasePlatforms, type BrowserContext, type Customer, type Platform, type SendResult, type ServerEvent, type TrackData, type TrackEvent, mayTrackWith } from './types';
 
 // One dispatcher for the three conversion APIs. Every server event carries the SAME event_id the browser pixel used,
 // so Meta/TikTok count it once (GA4: transaction_id). Sends run after the response (after()) and never block or throw.
@@ -39,7 +39,7 @@ export async function trackConversion(event: TrackEvent, ctx: TrackContext): Pro
   const out: TrackOutcome = {};
   try {
     const cfg = await loadTrackingConfig();
-    const consented = ctx.browser.consent === 'accepted';
+    const consented = mayTrackWith(ctx.browser.consent, cfg.options.pixelWhen === 'visit');
     if (!consented && !(event === 'Purchase' && cfg.options.purchaseWithoutConsent)) return { blocked: 'consent' };
     // last line of defence: never a URL with a token (order page / review link) as event_source_url / page_location
     const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/+$/, '');

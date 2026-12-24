@@ -16,7 +16,7 @@ import { ThankYouCard } from './ThankYouCard';
 import { UpsellLine, upsellOpen, UpsellStep } from './UpsellStep';
 import { Card, CopyButton, cx, PrimaryButton } from './ui';
 import { PixelLoader } from '@/components/store/PixelLoader';
-import { readConsent, type PixelUser } from '@/components/store/pixel';
+import { mayTrack, type PixelUser } from '@/components/store/pixel';
 import { sendPurchase } from './PurchaseBeacon';
 import type { Platform, TrackData } from '@/lib/tracking/types';
 
@@ -116,9 +116,8 @@ export default function OrderStatusClient({ order, bottom, preview = false }: { 
     let sent: string[] = [];
     try { const v = localStorage.getItem(key); sent = v === '1' ? ['meta', 'tiktok', 'google'] : v ? v.split(',') : []; } catch { /* ignore */ }
     if (sent.length >= 3) return;
-    if (readConsent() !== 'accepted') return;
-    fetch(`/api/track/purchase/?token=${encodeURIComponent(order.token)}`, { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
+    mayTrack().then(yes => (yes ? fetch(`/api/track/purchase/?token=${encodeURIComponent(order.token)}`, { cache: 'no-store' }) : null))
+      .then(r => (r?.ok ? r.json() : null))
       .then((j: { ok: boolean; eventId: string; platforms: Platform[]; data: TrackData; user: PixelUser } | null) => {
         if (!j?.ok) return;
         const only = j.platforms.filter(p => !sent.includes(p));

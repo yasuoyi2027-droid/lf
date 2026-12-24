@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
-import type { BrowserContext } from './types';
+import { mayTrackWith, type BrowserContext } from './types';
 import { scrubUrl } from './url';
 
 // Reads the browser identifiers the conversion APIs use to match a server event to the person who clicked the ad.
@@ -35,7 +35,7 @@ export function consentFrom(jar: CookieJar): BrowserContext['consent'] {
   return v === 'accepted' ? 'accepted' : v === 'declined' ? 'declined' : 'pending';
 }
 
-export function contextFromJar(jar: CookieJar, h: Headers, opts: { ga4Id?: string | null; url?: string | null } = {}): BrowserContext {
+export function contextFromJar(jar: CookieJar, h: Headers, opts: { ga4Id?: string | null; url?: string | null; beforeAnswer?: boolean } = {}): BrowserContext {
   const consent = consentFrom(jar);
   const ip = (h.get('x-forwarded-for')?.split(',')[0] ?? h.get('x-real-ip') ?? '').trim() || undefined;
   const base: BrowserContext = {
@@ -44,7 +44,7 @@ export function contextFromJar(jar: CookieJar, h: Headers, opts: { ga4Id?: strin
     userAgent: clip(h.get('user-agent')),
     eventSourceUrl: scrubUrl(opts.url || h.get('referer')),
   };
-  if (consent !== 'accepted') return base;
+  if (!mayTrackWith(consent, !!opts.beforeAnswer)) return base;
   let utm: { fbclid?: string; gclid?: string; ttclid?: string } = {};
   try { utm = JSON.parse(jar.get('lf_utm')?.value || '{}'); } catch { /* ignore */ }
   const fbp = jar.get('_fbp')?.value;
@@ -61,7 +61,7 @@ export function contextFromJar(jar: CookieJar, h: Headers, opts: { ga4Id?: strin
 }
 
 /** Context of the current request (route handlers / server actions). */
-export async function readBrowserContext(opts: { ga4Id?: string | null; url?: string | null } = {}): Promise<BrowserContext> {
+export async function readBrowserContext(opts: { ga4Id?: string | null; url?: string | null; beforeAnswer?: boolean } = {}): Promise<BrowserContext> {
   const [jar, h] = await Promise.all([cookies(), headers()]);
   return contextFromJar(jar, h, opts);
 }

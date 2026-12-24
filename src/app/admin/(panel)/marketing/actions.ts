@@ -6,7 +6,7 @@ import { saveIntegration } from '@/lib/integrations';
 import { INTEGRATION_FIELDS } from '@/lib/integrations/catalog';
 import { adminAction, fail } from '@/lib/admin/action';
 import { testTracking } from '@/lib/tracking/test';
-import { TRACK_LOG_KEY, TRACK_OPTIONS_KEY, type Platform } from '@/lib/tracking/types';
+import { TRACK_LOG_KEY, TRACK_OPTIONS_KEY, type Platform, type TrackingOptions } from '@/lib/tracking/types';
 
 const owner = { owner: true } as const;
 const P = z.enum(['meta', 'tiktok', 'google']);
@@ -62,9 +62,9 @@ export async function removeTrackingAction(platform: Platform) {
     { ...owner, message: 'Apagado. Essa plataforma não recebe mais nada.' });
 }
 
-export async function saveTrackingOptionsAction(input: { purchaseWithoutConsent: boolean; purchaseWhen: 'pix' | 'paid' }) {
+export async function saveTrackingOptionsAction(input: TrackingOptions) {
   return adminAction(async () => {
-    const value = z.object({ purchaseWithoutConsent: z.boolean(), purchaseWhen: z.enum(['pix', 'paid']) }).parse(input);
+    const value = z.object({ purchaseWithoutConsent: z.boolean(), purchaseWhen: z.enum(['pix', 'paid']), pixelWhen: z.enum(['accept', 'visit']) }).parse(input);
     await db.insert(schema.settings).values({ key: TRACK_OPTIONS_KEY, value }).onConflictDoUpdate({ target: schema.settings.key, set: { value, updatedAt: new Date() } });
   }, { ...owner, message: 'Salvo!' });
 }
