@@ -9,10 +9,20 @@ import { keepValuesSubmit } from './useKeepValues';
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 
+/** One line for the imported reviews, instead of a tag on each: who reads must know they were not bought here. */
+function originLine({ items, count, own }: ReviewSummary) {
+  const n = count - own.count;
+  if (n <= 0) return null;
+  const from = [...new Set(items.flatMap(r => (r.source ? [r.source] : [])))].map(s => (/^fornecedor/i.test(s) ? 'com o nosso fornecedor' : `em ${s}`)).join(' e ');
+  if (!from) return null;
+  return own.count ? `${n} ${n === 1 ? 'avaliação é' : 'avaliações são'} de quem comprou esta peça ${from}.` : `Avaliações de quem comprou esta peça ${from}.`;
+}
+
 export function Reviews({ productId, summary }: { productId: number; summary: ReviewSummary }) {
   const [writing, setWriting] = useState(false);
   const [shown, setShown] = useState(8);
   const { avg, count, dist, items } = summary;
+  const origin = originLine(summary);
   return (
     <section className="reviews" id="avaliacoes" aria-labelledby="rv-heading">
       <h2 id="rv-heading">Avaliações</h2>
@@ -43,6 +53,7 @@ export function Reviews({ productId, summary }: { productId: number; summary: Re
         </div></>}
         <button className="btn-pill rv-write" onClick={() => setWriting(w => !w)} aria-expanded={writing}>{writing ? 'Fechar' : 'Escrever avaliação'}</button>
       </div>}
+      {origin && <p className="rv-src">{origin}</p>}
       <AnimatePresence initial={false}>
         {writing && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }} style={{ overflow: 'hidden' }}>
@@ -54,7 +65,7 @@ export function Reviews({ productId, summary }: { productId: number; summary: Re
         {items.slice(0, shown).map((r, i) => (
           <motion.article className="rv" key={r.id} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ delay: Math.min(i, 4) * 0.05 }}>
             <div className="rv-h">
-              <div className="who">{r.name}{r.verifiedPurchase && <span className="badge-ver"><Check c="#24734a" s={11} />Compra verificada</span>}{r.source && <span className="rv-src">Origem: {r.source}</span>}</div>
+              <div className="who">{r.name}{r.verifiedPurchase && <span className="badge-ver"><Check c="#24734a" s={11} />Compra verificada</span>}</div>
               <time dateTime={r.createdAt}>{dateFmt.format(new Date(r.createdAt))}</time>
             </div>
             <div style={{ marginTop: 6 }}><Stars value={r.rating} size={14} /></div>

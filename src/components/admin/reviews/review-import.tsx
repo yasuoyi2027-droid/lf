@@ -33,7 +33,7 @@ export function ReviewImport({ products }: { products: PickerProduct[] }) {
         <Card>
           <CardTitle>2. De onde vieram e de qual peça são</CardTitle>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="De onde vieram" htmlFor="ri-s" hint="Aparece na loja ao lado de cada uma."><input id="ri-s" className={inputCls} maxLength={40} value={source} onChange={e => setSource(e.target.value)} placeholder="Ex.: Fornecedor, Shopee" /></Field>
+            <Field label="De onde vieram" htmlFor="ri-s" hint="Aparece na loja em uma linha só, embaixo da nota."><input id="ri-s" className={inputCls} maxLength={40} value={source} onChange={e => setSource(e.target.value)} placeholder="Ex.: Fornecedor, Shopee" /></Field>
             <Field label="Peça" htmlFor="ri-p" hint={r?.hasProduct ? 'Sua tabela já tem a coluna produto. Escolha só para mandar todas para uma peça.' : undefined}>
               <select id="ri-p" className={selectCls + ' w-full'} value={productId} onChange={e => setProductId(e.target.value)}><option value="">{r?.hasProduct ? 'Usar a coluna produto' : 'Escolha a peça'}</option>{products.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
             </Field>

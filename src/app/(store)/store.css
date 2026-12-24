@@ -836,6 +836,6 @@
 .lf .acc-ta { width: 100%; border: 1px solid rgba(0,0,0,.18); border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
 .lf .acc-rules { margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--bg); font-size: 13px; }
 
-.lf .rv-src { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px; background: #f1ecec; color: #5b5354; font-size: 11px; font-weight: 500; }
+.lf .rv-src { margin: 10px 0 0; text-align: center; color: #5b5354; font-size: 12px; line-height: 1.5; }
 .lf .rv-more { width: auto; margin: 20px auto 0; padding: 0 32px; }
 .lf .acc-ta:focus-visible { outline-offset: -2px; }
