@@ -97,7 +97,7 @@ const parts = {
   rules: z.object({ stack: z.boolean(), couponInCart: z.boolean(), confetti: z.boolean() }),
   bar: z.object({
     enabled: z.boolean(), basis: z.enum(['amount', 'pieces']),
-    goals: z.array(z.object({ at: z.number().int().positive('Preencha quando a cliente ganha cada prêmio.').max(100_000_00), reward: z.enum(['percent', 'fixed', 'free_shipping']), value: z.number().int().min(0).max(100_000_00) })).max(4, 'O máximo é 4 prêmios.'),
+    goals: z.array(z.object({ at: z.number().int().positive('Preencha quando a cliente ganha cada prêmio.').max(100_000_00), reward: z.enum(['percent', 'fixed', 'free_shipping', 'bundle']), value: z.number().int().min(0).max(100_000_00) })).max(4, 'O máximo é 4 prêmios.'),
   }),
   recs: z.object({ enabled: z.boolean(), title: text(60), mode: z.enum(['auto', 'manual']), productIds: ids }),
   bumps: z.array(z.object({ id: z.string().regex(/^[a-z0-9]{4,20}$/), enabled: z.boolean(), productId: id, priceCents: z.number().int().min(100, 'O preço da oferta precisa ser de pelo menos R$ 1,00.').max(100_000_00), title: text(60), text: text(160), when: z.enum(['other', 'same']).optional() })).max(3, 'O máximo é 3 ofertas.'),
@@ -123,6 +123,11 @@ export async function saveOfferPartAction<K extends OfferPart>(part: K, value: P
       for (const g of goals) {
         if (g.reward === 'percent' && (g.value < 1 || g.value > 90)) fail('O desconto do prêmio precisa ficar entre 1% e 90%.');
         if (g.reward === 'fixed' && g.value < 100) fail('Preencha o valor do desconto do prêmio.');
+        if (g.reward === 'bundle') {
+          if (offers.bar.basis !== 'pieces') fail('O prêmio “leve 3 por R$” só funciona com a barra por quantidade de peças.');
+          if (g.at < 2) fail('Neste prêmio, a cliente precisa levar pelo menos 2 peças.');
+          if (g.value < 100) fail(`Preencha o preço das ${g.at} peças juntas.`);
+        }
       }
       if (new Set(goals.map(g => g.at)).size !== goals.length) fail('Dois prêmios estão na mesma marca. Mude um deles.');
       if (enabled && !goals.length) fail('Crie pelo menos um prêmio para ligar a barra.');

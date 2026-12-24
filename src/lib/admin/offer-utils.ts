@@ -49,5 +49,5 @@ export function promoExamples(p: Pick<PromotionInput, 'kind' | 'qty' | 'value'>,
 export function barSummary(bar: OfferSettings['bar']): string {
   if (!bar.goals.length) return 'Nenhum prêmio criado ainda.';
   const at = (g: Goal) => (bar.basis === 'pieces' ? `${g.at} ${g.at === 1 ? 'peça' : 'peças'}` : brl(g.at));
-  return [...bar.goals].sort((a, b) => a.at - b.at).map(g => `${at(g)}: ${goalLabel(g)}`).join(' · ');
+  return [...bar.goals].sort((a, b) => a.at - b.at).map(g => (g.reward === 'bundle' ? `leve ${goalLabel(g)}` : `${at(g)}: ${goalLabel(g)}`)).join(' · ');
 }

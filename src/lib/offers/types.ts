@@ -2,7 +2,8 @@
 import { brl } from '@/lib/money';
 
 export type PromoKind = 'bundle_price' | 'percent' | 'pay_less';
-export type GoalReward = 'percent' | 'fixed' | 'free_shipping';
+/** `bundle`: "leve 3 por R$ 59,90", `at` pieces for `value` cents (only when the bar counts pieces) */
+export type GoalReward = 'percent' | 'fixed' | 'free_shipping' | 'bundle';
 /** `at`: cents or pieces, depending on the bar's basis. `value`: percent or cents. */
 export type Goal = { at: number; reward: GoalReward; value: number };
 export type Bump = { id: string; enabled: boolean; productId: number; /** special price at the checkout */ priceCents: number; title: string; text: string;
@@ -67,7 +68,7 @@ export const ASSISTANT_DEFAULTS: AssistantSettings = {
 export type BarState = {
   basis: 'amount' | 'pieces';
   current: number;
-  goals: { at: number; label: string; reached: boolean; icon: 'percent' | 'truck' }[];
+  goals: { at: number; label: string; reached: boolean; icon: 'percent' | 'truck' | 'tag' }[];
   /** 0-100, up to the last goal */
   progress: number;
   message: string;
@@ -117,8 +118,8 @@ export type UpsellView = {
 
 /* ---------- labels ---------- */
 
-export const goalLabel = (g: Pick<Goal, 'reward' | 'value'>) =>
-  g.reward === 'free_shipping' ? 'Frete grátis' : g.reward === 'percent' ? `${g.value}% OFF` : `${brl(g.value)} OFF`;
+export const goalLabel = (g: Goal) =>
+  g.reward === 'bundle' ? `${g.at} por ${brl(g.value)}` : g.reward === 'free_shipping' ? 'Frete grátis' : g.reward === 'percent' ? `${g.value}% OFF` : `${brl(g.value)} OFF`;
 
 export function promoSuggestedName(p: { kind: PromoKind; qty: number; value: number }): string {
   if (p.kind === 'bundle_price') return `Leve ${p.qty} por ${brl(p.value)}`;

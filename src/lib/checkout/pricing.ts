@@ -168,8 +168,11 @@ export async function priceCart(input: Input): Promise<Pricing> {
   const promos = applyPromos(cartLines, active);
   let promoCents = promos.reduce((n, p) => n + p.discountCents, 0);
   const pieceCount = cartLines.reduce((n, l) => n + l.quantity, 0);
-  const { state: bar, reached } = barState(settings.offers.bar, settings.offers.bar.basis === 'pieces' ? pieceCount : cartCents);
-  let goal = goalDiscount(reached, settings.offers.stack ? cartCents - promoCents : cartCents);
+  const prices = cartLines.flatMap(l => Array.from({ length: l.quantity }, () => l.priceCents));
+  const { state: bar, reached } = barState(settings.offers.bar, settings.offers.bar.basis === 'pieces' ? pieceCount : cartCents, prices);
+  let goal = goalDiscount(reached, settings.offers.stack ? cartCents - promoCents : cartCents, prices, settings.offers.stack ? promoCents : 0);
+  // "leve 3 por X" in the bar and as a promotion is the same offer to her: no "the discounts do not add up" note
+  if (goal.goal?.reward === 'bundle' && promoCents >= goal.cents) goal = { cents: 0, goal: null };
   const goalFreeShipping = reached.some(g => g.reward === 'free_shipping');
 
   let coupon: CouponInfo | null = null;

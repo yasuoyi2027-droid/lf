@@ -30,7 +30,7 @@ export function GoalBar({ bar }: { bar: BarState }) {
           <motion.span aria-hidden className="absolute inset-y-0 w-10 bg-gradient-to-r from-transparent via-white/45 to-transparent" animate={{ x: ['-40px', '420px'] }} transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 1.6, ease: 'easeInOut' }} />
         </motion.div>
         {bar.goals.map(g => {
-          const I = g.icon === 'truck' ? Truck : Percent;
+          const I = g.icon === 'truck' ? Truck : g.icon === 'tag' ? Tag : Percent;
           return (
             <motion.span key={g.at} aria-hidden className="absolute top-1/2 grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2" initial={false}
               animate={g.reached ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.5 }}

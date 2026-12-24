@@ -64,7 +64,7 @@ export function PromotionEditor({ initial, draft, others, offers, stats, product
     return others.filter(o => o.isActive && eligibleOf(o, products, collections).some(x => ids.has(x.id)));
   }, [others, eligible, products, collections]);
   const ex = useMemo(() => (p.value > 0 && (p.kind !== 'pay_less' || p.value < p.qty) ? promoExamples(p, eligible.map(x => x.price!), kit.sameProduct) : null), [p, kit.sameProduct, eligible]);
-  const barCents = ex && offers.bar.enabled ? goalDiscount(barState(offers.bar, offers.bar.basis === 'pieces' ? p.qty : ex.middle.normal).reached, ex.middle.normal).cents : 0;
+  const barCents = ex && offers.bar.enabled ? goalDiscount(barState(offers.bar, offers.bar.basis === 'pieces' ? p.qty : ex.middle.normal).reached, ex.middle.normal, Array.from({ length: p.qty }, () => ex.middle.normal / p.qty)).cents : 0;
   const promoCents = ex ? ex.middle.normal - ex.middle.pays : 0;
   const heavy = !!ex && ex.top.percent >= 35;
   const none = !!ex && ex.cheap.percent === 0;

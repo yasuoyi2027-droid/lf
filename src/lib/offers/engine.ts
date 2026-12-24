@@ -65,17 +65,32 @@ export function applyPromos(lines: EngineLine[], promos: EnginePromo[]): PromoSt
 }
 
 const missingFor = (basis: OfferSettings['bar']['basis'], left: number, g: Goal) =>
-  `${left === (basis === 'pieces' ? 1 : 100) ? 'Falta' : 'Faltam'} ${basis === 'pieces' ? pieces(left) : brl(left)} para ganhar ${goalLabel(g)}`;
+  `${left === (basis === 'pieces' ? 1 : 100) ? 'Falta' : 'Faltam'} ${basis === 'pieces' ? pieces(left) : brl(left)} para ${g.reward === 'bundle' ? 'levar' : 'ganhar'} ${goalLabel(g)}`;
+
+/** Discount of the "leve 3 por X" prize: as many full sets as fit, made from the most expensive pieces. */
+function bundleCents(g: Goal, prices: number[]): number {
+  const sorted = [...prices].sort((a, b) => b - a);
+  let cents = 0;
+  for (let i = 0; i + g.at <= sorted.length; i += g.at) cents += setDiscount({ kind: 'bundle_price', qty: g.at, value: g.value }, sorted.slice(i, i + g.at));
+  return cents;
+}
+/** Would the set be cheaper than its pieces? Missing pieces are taken at the average price of the cart. */
+function bundleHelps(g: Goal, prices: number[]): boolean {
+  if (!prices.length) return true;
+  const top = [...prices].sort((a, b) => b - a).slice(0, g.at);
+  return top.reduce((a, b) => a + b, 0) + ((g.at - top.length) * prices.reduce((a, b) => a + b, 0)) / prices.length > g.value;
+}
 
 /** The bar when a coupon or a promotion is the discount in use: points to the first prize that beats it, or explains why none does. */
 export function barAgainst(state: BarState, bar: OfferSettings['bar'], cartCents: number, winner: { name: string; cents: number }): BarState {
   const next = [...bar.goals].sort((a, b) => a.at - b.at)
-    .find(g => g.at > state.current && (g.reward === 'free_shipping' || (g.reward === 'percent' ? Math.round((cartCents * g.value) / 100) : g.value) > winner.cents));
+    .find(g => g.at > state.current && (g.reward === 'free_shipping' || (g.reward === 'percent' ? Math.round((cartCents * g.value) / 100) : g.reward === 'bundle' ? (cartCents / Math.max(1, state.current)) * g.at - g.value : g.value) > winner.cents));
   return { ...state, done: false, message: next ? missingFor(bar.basis, next.at - state.current, next) : `${winner.name}: você economiza ${brl(winner.cents)}` };
 }
 
-export function barState(bar: OfferSettings['bar'], current: number): { state: BarState | null; reached: Goal[] } {
-  const goals = [...bar.goals].filter(g => g.at > 0).sort((a, b) => a.at - b.at);
+/** `prices`: every piece of the cart, so that a "leve 3 por X" that would not save anything is not promised. */
+export function barState(bar: OfferSettings['bar'], current: number, prices: number[] = []): { state: BarState | null; reached: Goal[] } {
+  const goals = [...bar.goals].filter(g => g.at > 0 && (g.reward !== 'bundle' || (bar.basis === 'pieces' && bundleHelps(g, prices)))).sort((a, b) => a.at - b.at);
   if (!bar.enabled || !goals.length) return { state: null, reached: [] };
   const reached = goals.filter(g => current >= g.at);
   const next = goals.find(g => current < g.at) ?? null;
@@ -86,16 +101,17 @@ export function barState(bar: OfferSettings['bar'], current: number): { state: B
     reached,
     state: {
       basis: bar.basis, current, progress: Math.min(100, Math.round((current / last.at) * 100)), done: !next,
-      goals: goals.map(g => ({ at: g.at, label: goalLabel(g), reached: current >= g.at, icon: g.reward === 'free_shipping' ? 'truck' as const : 'percent' as const })),
-      message: next ? missingFor(bar.basis, left, next) : `Parabéns! Você ganhou ${goalLabel(top)}`,
+      goals: goals.map(g => ({ at: g.at, /* the number of pieces is written right below */ label: g.reward === 'bundle' ? brl(g.value) : goalLabel(g), reached: current >= g.at, icon: g.reward === 'free_shipping' ? 'truck' as const : g.reward === 'bundle' ? 'tag' as const : 'percent' as const })),
+      message: next ? missingFor(bar.basis, left, next) : `Parabéns! Você ${top.reward === 'bundle' ? 'leva' : 'ganhou'} ${goalLabel(top)}`,
     },
   };
 }
 
-export function goalDiscount(reached: Goal[], baseCents: number): { cents: number; goal: Goal | null } {
+/** `prices`: every piece of the cart. `promoCents`: what promotions already took off; a closed price is never discounted on top of another. */
+export function goalDiscount(reached: Goal[], baseCents: number, prices: number[], promoCents = 0): { cents: number; goal: Goal | null } {
   let best = { cents: 0, goal: null as Goal | null };
   for (const g of reached) {
-    const cents = g.reward === 'percent' ? Math.round((baseCents * g.value) / 100) : g.reward === 'fixed' ? Math.min(baseCents, g.value) : 0;
+    const cents = g.reward === 'percent' ? Math.round((baseCents * g.value) / 100) : g.reward === 'fixed' ? Math.min(baseCents, g.value) : g.reward === 'bundle' ? Math.max(0, bundleCents(g, prices) - promoCents) : 0;
     if (cents > best.cents) best = { cents, goal: g };
   }
   return best;

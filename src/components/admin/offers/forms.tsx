@@ -2,7 +2,7 @@
 // Ofertas: prize bar, cart suggestions, checkout offer, thank-you page and general rules.
 import { useState } from 'react';
 import Image from 'next/image';
-import { BadgePercent, CircleDollarSign, PartyPopper, Plus, Shirt, Sparkles, Trash2, Truck, Wallet, X, Hand } from 'lucide-react';
+import { BadgePercent, CircleDollarSign, PartyPopper, Plus, Shirt, Sparkles, Tag, Trash2, Truck, Wallet, X, Hand } from 'lucide-react';
 import { brl } from '@/lib/money';
 import { offerProductAction, saveOfferPartAction } from '@/lib/admin/actions/offers';
 import { barState } from '@/lib/offers/engine';
@@ -54,13 +54,15 @@ export function BarForm({ initial, freeShipping }: { initial: OfferSettings['bar
                     <Field label={byPieces ? 'Quando levar' : 'Quando comprar'}>{byPieces
                       ? <NumberInput value={g.at} onChange={x => setGoal(i, { at: x ?? 0 })} min={1} max={50} suffix={g.at === 1 ? 'peça' : 'peças'} aria-label="Peças" />
                       : <MoneyInput cents={g.at || null} onChange={x => setGoal(i, { at: x ?? 0 })} placeholder="200,00" aria-label="Valor da compra" />}</Field>
-                    <Field label="Ela ganha"><Select value={g.reward} onChange={r => { const reward = r as Goal['reward']; setGoal(i, { reward, value: reward === 'percent' ? 10 : reward === 'fixed' ? 20_00 : 0 }); }} options={[
+                    <Field label="Ela ganha"><Select value={g.reward} onChange={r => { const reward = r as Goal['reward']; setGoal(i, { reward, value: reward === 'percent' ? 10 : reward === 'fixed' ? 20_00 : 0, ...(reward === 'bundle' ? { at: Math.max(2, g.at) } : {}) }); }} options={[
                       { value: 'percent', label: '% de desconto', icon: BadgePercent }, { value: 'fixed', label: 'R$ de desconto', icon: CircleDollarSign }, { value: 'free_shipping', label: 'Frete grátis', icon: Truck },
+                      ...(byPieces ? [{ value: 'bundle', label: `Leve ${Math.max(2, g.at)} por R$`, icon: Tag }] : []),
                     ]} aria-label="Tipo de prêmio" /></Field>
-                    {g.reward !== 'free_shipping' && <Field label="Quanto">{g.reward === 'percent'
+                    {g.reward !== 'free_shipping' && <Field label={g.reward === 'bundle' ? `Preço das ${g.at} juntas` : 'Quanto'}>{g.reward === 'percent'
                       ? <NumberInput value={g.value} onChange={x => setGoal(i, { value: x ?? 0 })} min={1} max={90} suffix="%" aria-label="Desconto" />
-                      : <MoneyInput cents={g.value || null} onChange={x => setGoal(i, { value: x ?? 0 })} aria-label="Desconto em reais" />}</Field>}
+                      : <MoneyInput cents={g.value || null} onChange={x => setGoal(i, { value: x ?? 0 })} placeholder={g.reward === 'bundle' ? '59,90' : undefined} aria-label={g.reward === 'bundle' ? 'Preço das peças juntas' : 'Desconto em reais'} />}</Field>}
                   </div>
+                  {g.reward === 'bundle' && g.value > 0 && <p className="mt-2 text-xs text-gray-600">A cada {g.at} peças, ela paga {brl(g.value)} nas {g.at} juntas. Vale para qualquer peça da loja.</p>}
                   {g.reward === 'free_shipping' && freeShipping === 0 && <p className="mt-2 text-xs text-amber-700">Hoje o frete já é grátis em todo pedido, então este prêmio não muda nada. Prefira um desconto.</p>}
                 </li>
               ))}
