@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, Gift, LoaderCircle, Percent, Plus, Tag, Ticket, Truck, X } from 'lucide-react';
 import { brl } from '@/lib/money';
 import { cart } from '@/lib/cart/store';
+import { PiecePicker } from './PiecePicker';
 import { pieces, type BarState, type CartOffers, type OfferProduct, type PromoState } from '@/lib/offers/types';
 
 export const ACTION = 'var(--action, var(--color-primary-dark))';
@@ -151,8 +152,8 @@ export function OfferCard({ p, onNavigate, width = 150, onAdded }: { p: OfferPro
         {open && (
           <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'tween', duration: 0.22 }} className="absolute inset-0 flex flex-col bg-white p-2.5">
             <div className="flex items-center justify-between text-[12px] font-bold">Escolha<button type="button" onClick={() => setOpen(false)} aria-label="Voltar" className="grid size-8 place-items-center rounded-full border-0 bg-transparent"><X className="size-4" /></button></div>
-            <div className="mt-1 flex flex-1 flex-col gap-1.5 overflow-y-auto">
-              {p.variants.map(v => <button key={v.id} type="button" onClick={() => add(v)} className="min-h-10 shrink-0 rounded-xl border border-black/15 bg-white px-2 py-1.5 text-[12px] font-semibold leading-tight">{v.label || 'Único'}</button>)}
+            <div className="mt-1 -mx-1 min-h-0 flex-1 overflow-y-auto p-1">
+              <PiecePicker compact variants={p.variants} onPick={add} />
             </div>
           </motion.div>
         )}

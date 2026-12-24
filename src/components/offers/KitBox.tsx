@@ -5,12 +5,13 @@
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, Gift, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, Gift, Plus, X } from 'lucide-react';
 import { cart, useCart } from '@/lib/cart/store';
 import { brl } from '@/lib/money';
 import { setDiscount } from '@/lib/offers/engine';
 import { brasiliaDate, pieces, type KitView, type OfferProduct } from '@/lib/offers/types';
 import { ACTION } from './OfferBits';
+import { looksOf, PiecePicker } from './PiecePicker';
 
 type OV = OfferProduct['variants'][number];
 type Base = Pick<OfferProduct, 'id' | 'handle' | 'title'>;
@@ -57,6 +58,7 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
   }
   const options = kit.products.map(p => ({ ...p, variants: p.variants.filter(v => free(v) > 0) })).filter(p => p.variants.length);
   const need = kit.qty - slots.length;
+  const open = asking && options.find(o => o.id === asking.id);
   if (need > 0 && !options.length) return null;
 
   if (!preview && kit.maxTimes != null && sets >= kit.maxTimes) {
@@ -99,13 +101,7 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
                 <div className="min-w-0 flex-1">
                   <span className="block text-[12px] text-black/65">{n + 1}ª peça · {brl(s.v.priceCents)}{s.from === 'cart' && ' · já no carrinho'}</span>
                   {s.from === 'cart' || own.length < 2 ? <b className="block truncate text-[14px]">{s.v.label || 'Tamanho único'}</b> : (
-                    <label className="relative mt-0.5 block">
-                      <span className="sr-only">Tamanho e cor da {n + 1}ª peça</span>
-                      <select value={s.v.id} onChange={e => setSame(x => ({ ...x, [n]: Number(e.target.value) }))} className="h-10 w-full appearance-none truncate rounded-xl border border-black/20 bg-white pl-3 pr-8 text-[16px] font-semibold sm:text-[14px]">
-                        {own.map(v => <option key={v.id} value={v.id} disabled={v.id !== s.v.id && free(v) <= 0}>{v.label || 'Único'}</option>)}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2" aria-hidden />
-                    </label>
+                    <SameSelects n={n} own={own} v={s.v} blocked={x => x.id !== s.v.id && free(x) <= 0} onChange={x => setSame(y => ({ ...y, [n]: x.id }))} />
                   )}
                 </div>
               </li>
@@ -125,7 +121,7 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
                             <Thumb src={s.v.imageUrl} className="aspect-[3/4] w-full" size="116px" />
                             <span className="absolute bottom-1.5 left-1.5 grid size-5 place-items-center rounded-full" style={{ background: '#1f7a4a', color: '#fff' }}><Check className="size-3" aria-hidden /></span>
                           </div>
-                          <span className="mt-1 block truncate text-center text-[11px] font-semibold">{s.v.label || 'Único'}</span>
+                          <span className="mt-1.5 line-clamp-2 text-center text-[11px] font-semibold leading-tight">{s.v.label || 'Único'}</span>
                           <span className="block truncate text-center text-[11px] text-black/65">{s.from === 'cart' ? 'No carrinho' : s.from === 'this' ? 'Esta peça' : brl(s.v.priceCents)}</span>
                           {s.from === 'pick' && <button type="button" onClick={() => setPicks(x => x.filter((_, k) => k !== s.i))} aria-label={`Tirar ${s.product.title}`} className="absolute -right-2 -top-2 grid size-9 place-items-center rounded-full border-0 bg-transparent p-0"><span className="grid size-6 place-items-center rounded-full border border-black/15 bg-white shadow-sm"><X className="size-3.5" /></span></button>}
                         </motion.div>
@@ -143,37 +139,34 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
 
             <AnimatePresence initial={false}>
               {!full && (
-                <motion.div key="choose" ref={strip} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
-                  <p className="m-0 mb-2.5 mt-4 text-[14px] font-bold">{need === 1 ? 'Escolha mais 1 peça' : `Escolha mais ${need} peças`}</p>
-                  <div className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
-                    {options.map(p => (
-                      <div key={p.id} className="flex w-[132px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-white" style={{ borderColor: asking?.id === p.id ? ACTION : 'rgba(0,0,0,.09)' }}>
-                        <Thumb src={p.imageUrl} className="aspect-[3/4] w-full" size="140px" />
-                        <div className="flex flex-1 flex-col gap-1 p-2">
-                          <p className="m-0 line-clamp-2 min-h-[2.5em] text-[12px] leading-tight">{p.title}</p>
-                          <p className="m-0 mt-auto text-[13px] font-bold">{brl(p.priceCents)}</p>
-                          <button type="button" onClick={() => (p.variants.length === 1 ? pick(p, p.variants[0]) : setAsking(p))} aria-label={`Adicionar ${p.title} ao kit`} className="flex h-10 items-center justify-center gap-1 rounded-full border text-[12px] font-bold"
-                            style={asking?.id === p.id ? { background: ACTION, color: '#fff', borderColor: ACTION } : { background: '#fff', color: ACTION, borderColor: ACTION }}><Plus className="size-4" aria-hidden />Adicionar</button>
-                        </div>
+                // as wide as the box: the row of pieces slides to the very edge
+                <motion.div key="choose" ref={strip} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="-mx-4 scroll-mt-40 overflow-hidden">
+                  {open ? (
+                    <div className="mt-4 px-4 py-4" style={{ background: soft(18) }}>
+                      <button type="button" onClick={() => setAsking(null)} className="-ml-1 -mt-1 mb-2 flex h-9 items-center gap-1 border-0 bg-transparent p-0 text-[13px] font-semibold" style={{ color: ACTION }}><ChevronLeft className="size-4" aria-hidden />Ver outras peças</button>
+                      <div className="mb-3.5 flex items-baseline justify-between gap-3 text-[14px]"><b className="min-w-0">{open.title}</b><b className="shrink-0" style={{ color: ACTION }}>{brl(open.priceCents)}</b></div>
+                      <PiecePicker key={open.id} variants={open.variants} onPick={v => pick(open, v)} />
+                    </div>
+                  ) : (
+                    <>
+                      <p className="m-0 mb-3 mt-5 px-4 text-[14px] font-bold">{need === 1 ? 'Escolha mais 1 peça' : `Escolha mais ${need} peças`}</p>
+                      <div className="flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+                        {options.map(p => {
+                          const n = looksOf(p.variants).length;
+                          return (
+                            <button key={p.id} type="button" onClick={() => (p.variants.length === 1 ? pick(p, p.variants[0]) : setAsking(p))} aria-label={`Adicionar ${p.title} ao kit`}
+                              className="flex w-[124px] shrink-0 snap-start flex-col border-0 bg-transparent p-0 text-left">
+                              <span className="relative block w-full"><Thumb src={p.imageUrl} className="aspect-[3/4] w-full" size="140px" />
+                                {n > 1 && <span className="absolute left-1.5 top-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-bold shadow-sm">{n} opções</span>}
+                                <span className="absolute bottom-1.5 right-1.5 grid size-9 place-items-center rounded-full shadow" style={{ background: ACTION, color: '#fff' }}><Plus className="size-5" aria-hidden /></span></span>
+                              <span className="mt-2 line-clamp-2 min-h-[2.5em] text-[12px] leading-tight">{p.title}</span>
+                              <b className="mt-0.5 text-[14px]" style={{ color: ACTION }}>{brl(p.priceCents)}</b>
+                            </button>
+                          );
+                        })}
                       </div>
-                    ))}
-                  </div>
-                  <AnimatePresence initial={false}>
-                    {asking && (
-                      <motion.div key={asking.id} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
-                        <div className="mt-2 rounded-2xl p-3" style={{ background: soft(22) }}>
-                          <div className="flex items-start justify-between gap-2 text-[13px]"><span className="min-w-0"><b className="line-clamp-1">{asking.title}</b><span className="text-black/70">Toque no tamanho e na cor</span></span>
-                            <button type="button" onClick={() => setAsking(null)} aria-label="Fechar" className="-mr-1.5 -mt-1.5 grid size-10 shrink-0 place-items-center rounded-full border-0 bg-transparent"><X className="size-4" /></button></div>
-                          <div className="mt-2 flex max-h-60 flex-wrap gap-2 overflow-y-auto">
-                            {(options.find(o => o.id === asking.id)?.variants ?? []).map((v, _, all) => {
-                              const photo = v.imageUrl && all.some(x => x.imageUrl !== v.imageUrl);
-                              return <button key={v.id} type="button" onClick={() => pick(asking, v)} className={'flex min-h-10 items-center gap-2 rounded-xl border border-black/20 bg-white text-[13px] font-semibold ' + (photo ? 'py-1 pl-1 pr-3' : 'px-3.5')}>{photo && <Thumb src={v.imageUrl} className="h-12 w-9" size="36px" />}{v.label || 'Único'}</button>;
-                            })}
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                    </>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -191,6 +184,23 @@ export function KitBox({ kit, product, current, own, preview, onAdded }: {
         </button>
       </div>
     </section>
+  );
+}
+
+/** "All of the same piece": version and size of each one. */
+function SameSelects({ n, own, v, blocked, onChange }: { n: number; own: OV[]; v: OV; blocked: (v: OV) => boolean; onChange: (v: OV) => void }) {
+  const looks = looksOf(own), look = looks.find(l => l.variants.some(x => x.v.id === v.id)) ?? looks[0];
+  const size = look.variants.find(x => x.v.id === v.id)?.size;
+  const box = 'h-10 w-full appearance-none truncate rounded-xl border border-black/20 bg-white pl-3 pr-7 text-[16px] font-semibold sm:text-[14px]';
+  const arrow = <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2" aria-hidden />;
+  const free = (l: typeof look) => l.variants.find(x => x.size === size && !blocked(x.v)) ?? l.variants.find(x => !blocked(x.v));
+  return (
+    <div className="mt-1 flex gap-2">
+      {looks.length > 1 && <label className="relative min-w-0 flex-1"><span className="sr-only">Modelo ou cor da {n + 1}ª peça</span>
+        <select value={look.name} className={box} onChange={e => { const x = free(looks.find(l => l.name === e.target.value)!); if (x) onChange(x.v); }}>{looks.map(l => <option key={l.name} value={l.name} disabled={l !== look && !free(l)}>{l.name || 'Único'}</option>)}</select>{arrow}</label>}
+      {look.variants.length > 1 && <label className={'relative ' + (looks.length > 1 ? 'w-[76px] shrink-0' : 'min-w-0 flex-1')}><span className="sr-only">Tamanho da {n + 1}ª peça</span>
+        <select value={v.id} className={box} onChange={e => { const x = look.variants.find(y => y.v.id === Number(e.target.value)); if (x) onChange(x.v); }}>{look.variants.map(x => <option key={x.v.id} value={x.v.id} disabled={blocked(x.v)}>{x.size || 'Único'}</option>)}</select>{arrow}</label>}
+    </div>
   );
 }
 

@@ -280,6 +280,8 @@
 
 /* ---------- Product page ---------- */
 .lf .pdp { display: grid; grid-template-columns: 96px minmax(0, 1fr) 355px; gap: 16px; max-width: 1140px; margin: 0 auto; padding: 24px 15px 0; align-items: start; }
+/* the photo follows the page while the right column (kit, delivery) is longer than it; 856px = photo height at full width */
+@media (min-width: 992px) { .lf .pdp > .thumbs, .lf .pdp > .thumbs + div { position: sticky; top: min(130px, calc(100vh - 856px)); } }
 .lf .thumbs { display: flex; flex-direction: column; gap: 16px; max-height: 760px; overflow-y: auto; scrollbar-width: none; }
 .lf .thumbs::-webkit-scrollbar { display: none; }
 .lf .thumbs button { border: 0; padding: 0; background: none; border-radius: 10px; overflow: hidden; position: relative; width: 96px; height: 128px; flex: 0 0 128px; opacity: .75; transition: opacity .2s; }
