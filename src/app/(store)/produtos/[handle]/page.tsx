@@ -88,8 +88,8 @@ async function ProductBody({ p }: { p: ProductDetail }) {
         </div>
         {t.showShare !== false && <Share url={`${site}/produtos/${p.handle}/`} title={p.title} image={p.images[0]?.url ? abs(p.images[0].url) : ''} />}
       </div>
-      {t.showLook !== false && look.length > 0 && <ShopTheLook title={String(t.lookTitle || 'Compre o look')} products={[p, ...look].map(x => ({ id: x.id, handle: x.handle, title: x.title, images: x.images, options: x.options, variants: x.variants }))} />}
       {t.showReviews !== false && <Reviews productId={p.id} summary={reviews} />}
+      {t.showLook !== false && look.length > 0 && <ShopTheLook title={String(t.lookTitle || 'Compre o look')} products={[p, ...look].map(x => ({ id: x.id, handle: x.handle, title: x.title, images: x.images, options: x.options, variants: x.variants }))} />}
       {t.showRelated !== false && <ProductCarousel title={String(t.relatedTitle || 'Produtos relacionados')} products={related} dark />}
       {t.showComplements !== false && <ProductCarousel title={String(t.complementsTitle || 'Para comprar com esse produto')} products={complements} dark />}
       {t.showSeen !== false && <RecentlyViewed key={p.id} productId={p.id} />}
