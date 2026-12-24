@@ -36,11 +36,12 @@ function csp(nonce: string): string {
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https://vercel.com https://*.public.blob.vercel-storage.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com https://viacep.com.br https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.doubleclick.net https://www.google.com https://www.googleadservices.com https://*.facebook.com https://*.tiktok.com https://*.tiktokw.us https://*.appmax.com.br https://*.utmify.com.br",
-    "frame-src 'self' https://*.doubleclick.net https://www.googletagmanager.com https://*.mercadopago.com https://*.mercadolibre.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://*.appmax.com.br",
+    "frame-src 'self' https://www.facebook.com https://*.doubleclick.net https://www.googletagmanager.com https://*.mercadopago.com https://*.mercadolibre.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://*.appmax.com.br",
     "media-src 'self' blob: https://*.public.blob.vercel-storage.com", // product videos
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    // the Meta pixel posts an event as a form (into a hidden frame) when it does not fit in an address: product pages always do
+    "form-action 'self' https://www.facebook.com",
     "frame-ancestors 'self'", // the admin shows store pages in a same-origin preview iframe
   ].join('; ');
 }
