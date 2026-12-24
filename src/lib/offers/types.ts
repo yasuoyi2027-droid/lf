@@ -5,7 +5,9 @@ export type PromoKind = 'bundle_price' | 'percent' | 'pay_less';
 export type GoalReward = 'percent' | 'fixed' | 'free_shipping';
 /** `at`: cents or pieces, depending on the bar's basis. `value`: percent or cents. */
 export type Goal = { at: number; reward: GoalReward; value: number };
-export type Bump = { id: string; enabled: boolean; productId: number; /** special price at the checkout */ priceCents: number; title: string; text: string };
+export type Bump = { id: string; enabled: boolean; productId: number; /** special price at the checkout */ priceCents: number; title: string; text: string;
+  /** `other` (default): only when the piece is not in the cart. `same`: only when it already is, to take one more */
+  when?: 'other' | 'same' };
 
 /** 1-click offer of the thank-you page: the customer taps the button and the Pix is created */
 export type UpsellItem = { id: string; enabled: boolean; productId: number; priceCents: number };
@@ -95,7 +97,12 @@ export type KitView = {
   /** offered in the box; empty when the set is made of the same product */
   products: OfferProduct[];
 };
-export type BumpView = { id: string; title: string; text: string; priceCents: number; product: OfferProduct };
+export type BumpView = { id: string; title: string; text: string; priceCents: number; when: 'other' | 'same'; product: OfferProduct };
+/** Checkout offers for this cart. "One more of the same" is about what she chose, so it takes the place of the others. */
+export function openBumps<T extends Pick<BumpView, 'when' | 'product'>>(bumps: T[], inCart: Set<number>): T[] {
+  const same = bumps.filter(b => b.when === 'same' && inCart.has(b.product.id));
+  return same.length ? same : bumps.filter(b => b.when !== 'same' && !inCart.has(b.product.id));
+}
 
 /** An order made with 1 click, with everything needed to pay it right there. */
 export type UpsellOrder = {

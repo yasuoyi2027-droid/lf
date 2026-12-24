@@ -14,7 +14,7 @@ import PaymentSelector, { type PaymentConfig } from './PaymentSelector';
 import { celebrateEarned } from '@/components/offers/Confetti';
 import { GoalBar, PromoCard, Savings } from '@/components/offers/OfferBits';
 import { sameLines } from '@/components/offers/useCartPricing';
-import type { BumpView } from '@/lib/offers/types';
+import { openBumps as bumpsFor, type BumpView } from '@/lib/offers/types';
 import { BumpCard } from './BumpCard';
 import { CouponBox, SummaryItems, SummaryTotalsView, type SummaryTotals } from './OrderSummary';
 import { Card, cx, Field, PrimaryButton, SelectField } from './ui';
@@ -130,9 +130,7 @@ export default function CheckoutClient({ config, top, bottom }: { config: Checko
   const quoteCep = cepDigits.length === 8 ? cepDigits : '';
   const itemsKey = items.map(i => `${i.variantId}:${i.quantity}:${i.priceCents}`).join(',');
 
-  // an offer whose product is already in the cart is not offered again
-  const inCart = new Set(items.map(i => i.productId));
-  const openBumps = config.bumps.filter(b => !inCart.has(b.product.id));
+  const openBumps = bumpsFor(config.bumps, new Set(items.map(i => i.productId)));
   const bumpsKey = JSON.stringify(openBumps.flatMap(b => (bumps[b.id] ? [{ id: b.id, variantId: bumps[b.id] }] : [])));
 
   const refresh = useCallback(async () => {

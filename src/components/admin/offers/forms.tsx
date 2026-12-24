@@ -142,7 +142,7 @@ export function BumpsForm({ initial, products, loaded }: { initial: Bump[]; prod
     else if (picking) patch(picking, { productId, priceCents });
     if (!(productId in info)) run(() => offerProductAction(productId), { success: false, onSuccess: r => setInfo(s => ({ ...s, [productId]: r ?? null })) });
   };
-  const views = list.filter(b => b.enabled).flatMap(b => { const product = info[b.productId]; return product ? [{ id: b.id, title: b.title, text: b.text, priceCents: b.priceCents, product }] : []; });
+  const views = list.filter(b => b.enabled).flatMap(b => { const product = info[b.productId]; return product ? [{ id: b.id, title: b.title, text: b.text, priceCents: b.priceCents, when: b.when ?? 'other' as const, product }] : []; });
   return (
     <>
       <Layout
@@ -164,6 +164,12 @@ export function BumpsForm({ initial, products, loaded }: { initial: Bump[]; prod
                       </div>
                       <Button size="sm" onClick={() => setPicking(b.id)}>Trocar</Button>
                     </div>
+                    <Field label="Para quem aparece" className="mt-3">
+                      <RadioCards columns={2} value={b.when ?? 'other'} onChange={when => patch(b.id, { when })} options={[
+                        { value: 'other', label: 'Quem não está levando esta peça', description: 'Para vender uma peça diferente junto.' },
+                        { value: 'same', label: 'Quem já está levando esta peça', description: 'Para levar mais 1 dela, em outra cor ou tamanho.' },
+                      ]} />
+                    </Field>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <Field label="Preço especial" hint={price && b.priceCents < price ? `${Math.round((1 - b.priceCents / price) * 100)}% mais barato que na loja` : undefined}><MoneyInput cents={b.priceCents || null} onChange={x => patch(b.id, { priceCents: x ?? 0 })} aria-label="Preço especial" /></Field>
                       <Field label="Título" htmlFor={`bump-t-${i}`}><input id={`bump-t-${i}`} className={inputCls} value={b.title} maxLength={60} onChange={e => patch(b.id, { title: e.target.value })} /></Field>
@@ -181,7 +187,7 @@ export function BumpsForm({ initial, products, loaded }: { initial: Bump[]; prod
             </ul>
             {list.length < 3 && <Button variant={list.length ? 'secondary' : 'primary'} className="mt-3" onClick={() => setPicking('new')}><Plus className="h-4 w-4" /> Adicionar oferta</Button>}
           </Card>
-          <Card className="bg-gray-50/60"><p className="text-[13px] leading-relaxed text-gray-600">O preço especial vale para 1 unidade por pedido e não soma com cupom nem com a barra. Se a cliente já tem a peça no carrinho, a oferta não aparece.</p></Card>
+          <Card className="bg-gray-50/60"><p className="text-[13px] leading-relaxed text-gray-600">O preço especial vale para 1 unidade por pedido e não conta para a barra nem para o Leve 3. Se aparecer uma oferta de “mais 1 da mesma peça”, as outras ficam escondidas para não confundir.</p></Card>
         </>}
         aside={<PreviewCard note="Toque para testar. Aqui nada é comprado.">
           {views.length ? <div className="space-y-3">{views.map(b => <BumpCard key={b.id + b.product.id} b={b} variantId={checked[b.id] ?? null} onChange={x => setChecked(s => ({ ...s, [b.id]: x }))} />)}</div>

@@ -8,7 +8,7 @@ import { variantLabel } from '@/lib/colors';
 import { randomInt } from 'node:crypto';
 import { getSettings } from '@/lib/settings';
 import type { CartItem } from '@/lib/cart/store';
-import type { EnginePromo } from './engine';
+import { setDiscount, type EnginePromo } from './engine';
 import { KIT_DEFAULTS, kitText, type BumpView, type KitConfig, type KitView, type OfferProduct } from './types';
 
 export type PromotionRow = typeof schema.promotions.$inferSelect;
@@ -54,7 +54,7 @@ export async function promoTags(): Promise<{ id: number; label: string; productI
 export async function kitsFor(productId: number): Promise<KitView[]> {
   const mine = (await activePromos()).filter(p => !p.productIds || p.productIds.has(productId));
   const top = Math.min(...mine.map(p => p.rank ?? 2));
-  return Promise.all(mine.filter(p => (p.rank ?? 2) === top).sort((a, b) => a.qty - b.qty || a.id - b.id).slice(0, 3).map(async p => {
+  const boxes = await Promise.all(mine.filter(p => (p.rank ?? 2) === top).sort((a, b) => a.qty - b.qty || a.id - b.id).slice(0, 3).map(async p => {
     const counts = (id: number) => !p.productIds || p.productIds.has(id);
     let products: OfferProduct[] = [];
     const ownOnly = !p.sameProduct && p.kit.ownOnly.includes(productId);
@@ -64,11 +64,15 @@ export async function kitsFor(productId: number): Promise<KitView[]> {
       const [own, others] = await Promise.all([offerProducts([productId]), autoPicks([productId], 11, p.productIds)]);
       products = (own[0]?.variants.length ?? 0) > 1 ? [...own, ...others] : [...others, ...own]; // the same piece in another color comes first
     }
+    // a set made only of this piece that costs the same or more than buying one by one is not an offer (the price dropped)
+    const dear = ownOnly || p.sameProduct ? (await offerProducts([productId]))[0]?.variants.reduce((n, v) => Math.max(n, v.priceCents), 0) ?? 0 : 0;
+    if ((ownOnly || p.sameProduct) && !setDiscount(p, Array.from({ length: p.qty }, () => dear))) return null;
     return {
       id: p.id, name: p.name, title: p.kit.title || p.name, text: p.kit.text || (ownOnly ? kitText({ ...p, sameProduct: false }).replace('Pode misturar.', 'Pode misturar modelos e tamanhos.') : kitText({ ...p, sameProduct: p.kit.sameProduct })), kind: p.kind, qty: p.qty, value: p.value, maxTimes: p.maxTimes,
       sameProduct: p.kit.sameProduct, endsAt: p.endsAt?.toISOString() ?? null, countIds: p.productIds ? [...p.productIds] : null, products,
     };
   }));
+  return boxes.filter(b => b !== null);
 }
 
 /** Products (in the given order) with their variants in stock; sold-out and inactive ones are dropped. */
@@ -126,7 +130,7 @@ export async function bumpViews(): Promise<BumpView[]> {
   const products = await offerProducts(bumps.map(b => b.productId));
   return bumps.flatMap(b => {
     const product = products.find(p => p.id === b.productId);
-    return product ? [{ id: b.id, title: b.title, text: b.text, priceCents: b.priceCents, product }] : [];
+    return product ? [{ id: b.id, title: b.title, text: b.text, priceCents: b.priceCents, when: b.when ?? 'other', product }] : [];
   });
 }
 

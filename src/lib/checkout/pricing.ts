@@ -141,8 +141,11 @@ export async function priceCart(input: Input): Promise<Pricing> {
   for (const b of bumps) {
     const cfg = settings.offers.bumps.find(x => x.id === b.id && x.enabled);
     const r = rows.find(x => x.variantId === b.variantId);
-    const taken = lines.some(l => l.offer === `bump:${b.id}`) || lines.some(l => l.productId === r?.productId);
-    if (!cfg || !r || r.status !== 'active' || r.productId !== cfg.productId || (r.trackStock && r.stock < 1)) {
+    const same = cfg?.when === 'same'; // one more of a piece she is already taking
+    const inCart = cartLines.some(l => l.productId === r?.productId);
+    const taken = lines.some(l => l.offer === `bump:${b.id}`) || (!same && lines.some(l => l.productId === r?.productId));
+    const used = lines.reduce((n, l) => n + (l.variantId === b.variantId ? l.quantity : 0), 0);
+    if (!cfg || !r || r.status !== 'active' || r.productId !== cfg.productId || (same && !inCart) || (!taken && r.trackStock && r.stock < used + 1)) {
       warnings.push('A oferta especial não está mais disponível e saiu do pedido');
       problems.push({ variantId: b.variantId, title: r?.title ?? 'Oferta', kind: 'gone', available: 0 });
       continue;
@@ -154,7 +157,7 @@ export async function priceCart(input: Input): Promise<Pricing> {
     lines.push({
       variantId: r.variantId, productId: r.productId, handle: r.handle, title: r.title, variantTitle: variantLabel(r.optionValues), imageUrl: img?.url ?? null,
       priceCents, compareAtCents: priceCents < r.priceCents ? r.priceCents : r.compareAtCents, quantity: 1, maxStock: 1, sku: r.sku, offer: `bump:${b.id}`,
-      parcel: { id: String(r.variantId), quantity: 1, unitPriceCents: priceCents, weightGrams: r.vWeight ?? r.pWeight, heightCm: r.heightCm, widthCm: r.widthCm, lengthCm: r.lengthCm },
+      parcel: { id: `${r.variantId}${used ? '-oferta' : ''}`, quantity: 1, unitPriceCents: priceCents, weightGrams: r.vWeight ?? r.pWeight, heightCm: r.heightCm, widthCm: r.widthCm, lengthCm: r.lengthCm },
     });
   }
 

@@ -159,6 +159,9 @@ export function PromotionEditor({ initial, draft, others, offers, stats, product
                 <p className="text-[13px] font-medium text-gray-700">Produtos que mostram só as próprias versões</p>
                 <p className="mb-2 mt-0.5 text-xs leading-relaxed text-gray-500">Na página deles, o quadro traz só as cores, estampas e tamanhos do próprio produto, sem outras peças.</p>
                 <OrderedProducts ids={kit.ownOnly.filter(x => eligible.some(e => e.id === x))} onChange={ownOnly => setKit({ ownOnly })} products={eligible} emptyText="Nenhum: todos mostram outras peças também." />
+                {p.kind === 'bundle_price' && eligible.filter(e => kit.ownOnly.includes(e.id) && e.price != null && e.price * p.qty <= p.value).map(e => (
+                  <p key={e.id} className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{e.title}: {p.qty} peças separadas custam {brl(e.price! * p.qty)}, igual ou menos que esta promoção. O quadro fica escondido na página dela até você mudar um dos preços.</p>
+                ))}
               </div>
             )}
             <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4">

@@ -49,6 +49,9 @@ function photosOf(p: PickerProduct, k: number): string[] | null {
   return urls.every(Boolean) && new Set(urls).size === urls.length ? (urls as string[]) : null;
 }
 
+/** Photos per row (5 to 7) that leave the fewest holes in the last row: 14 prints = 2 full rows of 7. */
+const photoCols = (n: number) => [5, 6, 7].reduce((best, c) => ((c - (n % c)) % c < (best - (n % best)) % best ? c : best));
+
 export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false, kits = [], extras }: Props) {
   const { buyLabel, product: tp } = useThemeTexts();
   const { inst, pixDiscountPercent } = useStore();
@@ -123,13 +126,13 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
           </>
         ) : null}
       </div>
-      <div className="inst">{i && <><CardIc /><span>{i.n} x de {brl(i.eachCents)} sem juros</span></>}</div>
+      {i && <div className="inst"><CardIc /><span>{i.n} x de {brl(i.eachCents)} sem juros</span></div>}
       {v && pixDiscountPercent > 0 && <div className="pix">ou {brl(Math.round(v.priceCents * (100 - pixDiscountPercent) / 100))} no Pix ({pixDiscountPercent}% de desconto)</div>}
 
       {p.options.map((o, k) => (
         <div className="opt" key={o.name + k}>
           <span className="lb">{optionLabel(o.name)}: <b>{optionValueLabel(o.name, sel[k])}</b></span>
-          <div className="vals" role="radiogroup" aria-label={optionLabel(o.name)}>
+          <div className={'vals' + (photos[k] ? ' pics' : isSizeOption(o.name) && o.values.length > 2 && o.values.length < 7 ? ' sizes' : '')} style={photos[k] ? { gridTemplateColumns: `repeat(${photoCols(o.values.length)}, minmax(0, 1fr))` } : undefined} role="radiogroup" aria-label={optionLabel(o.name)}>
             {o.values.map((val, n) => {
               const test = [...sel]; test[k] = val;
               const tv = findVariant(p.variants, test);
