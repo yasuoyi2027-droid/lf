@@ -11,7 +11,7 @@ import { decrypt, encrypt } from './crypto';
  * Ids in use: mercadopago, appmax, paradisepag, atomicfypag, ironpay (payments), melhorenvio (shipping), resend (email),
  * utmify (UTM/sales tracking), blob (uploads). Each owner defines its config fields.
  */
-export type IntegrationId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'blob' | (string & {});
+export type IntegrationId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'beehive' | 'melhorenvio' | 'resend' | 'utmify' | 'blob' | (string & {});
 type Stored = { enabled: boolean; config: string; updatedAt: string };
 
 const KEY = (id: string) => `integration.${id}`;

@@ -126,7 +126,25 @@ export async function markOrderShipped(orderId: number, trackingCode: string, tr
     if (code && !sameCode) await insertEvent(tx, orderId, 'tracking', `Código de rastreio: ${code}`, actor, { trackingCode: code, trackingUrl: url });
     return o.status !== 'shipped' || (!!code && !sameCode);
   });
-  if (notify) await defer(() => sendOrderEmail('shipped', orderId));
+  if (notify) {
+    await defer(() => sendOrderEmail('shipped', orderId));
+    await defer(() => tellGatewayDelivery(orderId, 'in_transit'));
+  }
+}
+
+/** Repeats the tracking code at the payment company that asks for it (Beehive). A failure only goes to the order history. */
+async function tellGatewayDelivery(orderId: number, status: 'in_transit' | 'delivered'): Promise<void> {
+  const [o] = await db.select({ provider: schema.orders.paymentProvider, paymentId: schema.orders.paymentId, code: schema.orders.trackingCode })
+    .from(schema.orders).where(eq(schema.orders.id, orderId)).limit(1);
+  if (!o?.paymentId || !isGatewayId(o.provider) || !GATEWAYS[o.provider].delivery) return;
+  const name = gatewayName(o.provider);
+  try {
+    await GATEWAYS[o.provider].delivery!(o.paymentId, status, o.code ?? '');
+    await addOrderEvent(orderId, 'tracking', status === 'delivered' ? `${name}: avisada da entrega` : `${name}: código de rastreio enviado`, 'system');
+  } catch (e) {
+    console.error('[orders] rastreio no gateway', orderId, e);
+    await addOrderEvent(orderId, 'tracking', `ATENÇÃO: a ${name} não recebeu o rastreio (${(e instanceof Error ? e.message : String(e)).slice(0, 160)}). Coloque o código no painel dela.`, 'system');
+  }
 }
 
 /** status=delivered, deliveredAt; sends the "entregue + avalie" email (the cron sends a reminder days later). */
@@ -140,7 +158,10 @@ export async function markOrderDelivered(orderId: number, actor: string): Promis
     await insertEvent(tx, orderId, 'status', 'Pedido entregue', actor);
     return true;
   });
-  if (changed) await defer(() => sendOrderEmail('delivered', orderId));
+  if (changed) {
+    await defer(() => sendOrderEmail('delivered', orderId));
+    await defer(() => tellGatewayDelivery(orderId, 'delivered'));
+  }
 }
 
 type CancelOpts = { refund?: boolean; reason?: string; expired?: boolean; providerRefunded?: 'refunded' | 'charged_back'; silent?: boolean;

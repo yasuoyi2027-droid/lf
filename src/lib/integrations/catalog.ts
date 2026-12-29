@@ -17,7 +17,7 @@ export type IntegrationField = {
 };
 
 export type IntegrationDef = {
-  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'telegram';
+  id: 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'beehive' | 'melhorenvio' | 'resend' | 'utmify' | 'meta' | 'tiktok' | 'google' | 'telegram';
   name: string;
   category: 'payment' | 'shipping' | 'email' | 'tracking' | 'alerts';
   description: string;
@@ -71,6 +71,15 @@ export const INTEGRATIONS: IntegrationDef[] = [
     // no webhookPath on purpose: every Pix already carries the address, nothing to paste in their panel
     fields: [
       { key: 'apiKey', label: 'Secret Key', secret: true, required: true, env: 'ATOMICFYPAG_API_KEY', aliases: ['secretKey'], placeholder: 'lgprod_sk_…', help: 'Painel AtomicfyPag > API. É a que começa com lgprod_sk_.' },
+    ],
+  },
+  {
+    id: 'beehive', name: 'Beehive', category: 'payment',
+    description: 'Pix. Recebe também o código de rastreio dos pedidos.',
+    docsUrl: 'https://docs.beehivehub.io',
+    // no webhookPath on purpose: every Pix already carries the address, nothing to paste in their panel
+    fields: [
+      { key: 'apiKey', label: 'Chave secreta', secret: true, required: true, env: 'BEEHIVE_API_KEY', help: 'Painel Beehive > Configurações > Credenciais de API.' },
     ],
   },
   {

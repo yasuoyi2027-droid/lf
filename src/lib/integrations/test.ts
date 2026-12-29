@@ -16,7 +16,7 @@ export async function testIntegration(id: IntegrationDef['id']): Promise<{ ok: b
   if (!c.configured) return { ok: false, message: `Preencha: ${def.fields.filter(f => f.required && !c.values[f.key]).map(f => f.label).join(', ')}.` };
   try {
     switch (id) {
-      case 'mercadopago': case 'appmax': case 'paradisepag': case 'atomicfypag': case 'ironpay': {
+      case 'mercadopago': case 'appmax': case 'paradisepag': case 'atomicfypag': case 'ironpay': case 'beehive': {
         return GATEWAYS[id].test();
       }
       case 'melhorenvio': {

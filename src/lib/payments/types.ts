@@ -1,7 +1,7 @@
 import type { Address, PaymentData } from '@/lib/db/schema';
 import type { PaymentMethod } from '@/lib/checkout/validation';
 
-export type GatewayId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'simulated';
+export type GatewayId = 'mercadopago' | 'appmax' | 'paradisepag' | 'atomicfypag' | 'ironpay' | 'beehive' | 'simulated';
 /** Kept for older imports. */
 export type ProviderName = GatewayId;
 export type PaymentStatus = 'approved' | 'in_process' | 'pending' | 'rejected' | 'cancelled' | 'refunded';
@@ -76,6 +76,8 @@ export interface PaymentGateway {
   refund(paymentId: string, idempotencyKey: string): Promise<void>;
   /** Cancels a pending Pix/boleto so it can no longer be paid. Best effort. */
   cancel(paymentId: string): Promise<void>;
+  /** Tells the gateway where the parcel is (only the ones that have it). */
+  delivery?(paymentId: string, status: 'in_transit' | 'delivered', trackingCode: string): Promise<void>;
   verifyWebhook(input: WebhookInput): Promise<boolean>;
   parseWebhook(input: WebhookInput): WebhookEvent;
   /** Authenticated cheap call for the admin "Testar conexão" button. */

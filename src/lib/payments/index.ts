@@ -9,6 +9,7 @@ import { mercadoPagoGateway } from './gateways/mercadopago';
 import { appmaxGateway } from './gateways/appmax';
 import { paradisePagGateway } from './gateways/paradisepag';
 import { atomicfyPagGateway } from './gateways/atomicfypag';
+import { beehiveGateway } from './gateways/beehive';
 import { ironPayGateway } from './gateways/ironpay';
 import { simulatedAllowed, simulatedGateway } from './gateways/simulated';
 import type { CardTokenization, GatewayId, PaymentGateway } from './types';
@@ -23,10 +24,11 @@ export const GATEWAYS: Record<GatewayId, PaymentGateway> = {
   paradisepag: paradisePagGateway,
   atomicfypag: atomicfyPagGateway,
   ironpay: ironPayGateway,
+  beehive: beehiveGateway,
   simulated: simulatedGateway,
 };
 /** Fallback order when the routing has no (usable) gateway for a method. Simulated only in dev. */
-const FALLBACK_ORDER: GatewayId[] = ['mercadopago', 'appmax', 'ironpay', 'paradisepag', 'atomicfypag'];
+const FALLBACK_ORDER: GatewayId[] = ['mercadopago', 'appmax', 'ironpay', 'paradisepag', 'atomicfypag', 'beehive'];
 const METHODS: PaymentMethod[] = ['pix', 'credit_card', 'boleto'];
 
 export const isGatewayId = (id: string): id is GatewayId => Object.prototype.hasOwnProperty.call(GATEWAYS, id);
@@ -112,7 +114,7 @@ export async function listGateways(): Promise<GatewayInfo[]> {
   const routing = await getRouting();
   const active: Partial<Record<PaymentMethod, GatewayId>> = {};
   for (const m of METHODS) { const g = await resolveGateway(m, routing); if (g) active[m] = g.id; }
-  const ids: GatewayId[] = ['mercadopago', 'appmax', 'paradisepag', 'atomicfypag', 'ironpay'];
+  const ids: GatewayId[] = ['mercadopago', 'appmax', 'paradisepag', 'atomicfypag', 'ironpay', 'beehive'];
   return Promise.all(ids.map(async id => {
     const g = GATEWAYS[id];
     const def = INTEGRATION_FIELDS[id as keyof typeof INTEGRATION_FIELDS];

@@ -102,6 +102,16 @@ export const INTEGRATIONS: IntegrationDef[] = [
       'Pronto. A loja já manda o endereço de aviso junto com cada Pix: não precisa cadastrar webhook lá.',
     ],
   }),
+  fromShared('beehive', {
+    category: 'pagamentos', tagline: 'Pix com envio do rastreio.',
+    brand: { bg: '#f5b301', fg: '#18181b', mark: 'BH' }, methods: ['pix'],
+    docsLabel: 'Ver documentação da Beehive',
+    steps: [
+      'Entre no painel da Beehive e abra Configurações > Credenciais de API.',
+      'Copie a Chave secreta, cole abaixo e salve.',
+      'Pronto. A loja manda o endereço de aviso junto com cada Pix, e o código de rastreio quando você marcar o pedido como enviado.',
+    ],
+  }),
   fromShared('ironpay', {
     category: 'pagamentos', tagline: 'Pix e boleto.',
     brand: { bg: '#18181b', fg: '#ffffff', mark: 'IP' }, methods: ['pix', 'boleto'],
