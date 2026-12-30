@@ -68,5 +68,11 @@ export async function checkMeta(cfg: NonNullable<TrackingConfig['meta']>): Promi
     try { name = (JSON.parse(r.body) as { name?: string }).name ?? ''; } catch { /* ignore */ }
     return { ok: true, status: 200, message: `Conectado ao pixel${name ? ` "${name}"` : ''}.` };
   }
+  // Token made in the Events Manager can send but cannot read the pixel. An empty send creates no event:
+  // Meta only complains about the empty list after accepting the token for this pixel.
+  if (/Missing Permission/i.test(r.body ?? '')) {
+    const s = await fetchWithRetry(`${apiBase('meta')}/${META_GRAPH_VERSION}/${encodeURIComponent(cfg.pixelId)}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [], access_token: cfg.accessToken }) }, { attempts: 1 });
+    if (/data must be non-empty/i.test(s.body ?? '')) return { ok: true, status: 200, message: 'Conectado: a Meta aceita o token para este pixel.' };
+  }
   return { ok: false, status: r.status, message: r.status === 0 ? (r.error === 'tempo esgotado' ? 'A Meta não respondeu a tempo. Tente de novo.' : 'Não foi possível falar com a Meta (sem conexão). Tente de novo.') : 'A Meta recusou o token ou o ID do pixel. Confira os dois.' };
 }
