@@ -7,7 +7,7 @@ import type { Online } from './presence-types';
 
 // "Pessoas online": the store and the checkout ping while the page is on screen (src/components/store/Presence.tsx).
 // Someone who closes the page or switches apps leaves the count when the last ping gets old.
-const WINDOW_SECONDS = 75;
+const WINDOW_SECONDS = 150;
 /** Pages whose address carries a private code: only the first part is kept. */
 const PRIVATE = new Set(['pedido', 'carrinho', 'avaliar', 'trocar', 'conta', 'rastreio', 'rastrear']);
 

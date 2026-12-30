@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [{ protocol: 'https', hostname: blobHost() }],
     qualities: [75, 85],
+    // Cost on Vercel: each new size of a photo is billed. Fewer sizes, and each one is kept for 31 days (default: 4 h).
+    // Safe because a changed photo always gets a new name.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+    imageSizes: [64, 128, 256, 384],
   },
   serverExternalPackages: ['postgres', 'bcryptjs'],
   // 10 MB is needed by admin image uploads; public actions are capped at 1 MB by src/proxy.ts.

@@ -21,7 +21,7 @@ async function load() {
 }
 function subscribe(f: () => void) {
   subs.add(f);
-  if (subs.size === 1) { load(); timer = setInterval(load, 10_000); document.addEventListener('visibilitychange', load); }
+  if (subs.size === 1) { load(); timer = setInterval(load, 30_000); document.addEventListener('visibilitychange', load); }
   return () => {
     subs.delete(f);
     if (!subs.size) { clearInterval(timer); document.removeEventListener('visibilitychange', load); }

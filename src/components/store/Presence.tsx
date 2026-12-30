@@ -15,7 +15,7 @@ export function Presence() {
       } catch { /* never disturbs the page */ }
     };
     ping();
-    const t = setInterval(ping, 30_000);
+    const t = setInterval(ping, 60_000);
     document.addEventListener('visibilitychange', ping);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', ping); };
   }, [path]);
