@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'motion/react';
 import {
-  CircleQuestionMark, CreditCard, Info, MoveRight, PartyPopper, RectangleHorizontal, ShieldCheck, Timer, Truck, ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, Camera, ChevronRight, Columns2, Copy, Ellipsis, Eye, EyeOff, FileText, GalleryHorizontal, GripVertical, Image as ImageIcon,
+  ChevronDown, ChevronUp, Gift, History, MapPin, Share2, Shirt, Tag, CircleQuestionMark, CreditCard, Info, MoveRight, PartyPopper, RectangleHorizontal, ShieldCheck, Timer, Truck, ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, Camera, ChevronRight, Columns2, Copy, Ellipsis, Eye, EyeOff, FileText, GalleryHorizontal, GripVertical, Image as ImageIcon,
   LayoutGrid, Mail, Megaphone, MessageCircle, Package, Palette, PanelBottom, PanelTop, Plus, ShoppingBag, ShoppingCart, SquarePlay, Star, Trash2, Type, type LucideIcon,
 } from 'lucide-react';
 import Image from 'next/image';
 import {
-  AREAS, AREA_KEYS, FONTS, SECTIONS, TEMPLATES, findSection, listOf, mapSection, withList, blockTitle, instagramUser, newId, sectionTitle, type Block, type ImageRef, type ListKey, type Section, type SectionType, type TemplateKey, type ThemeDoc,
+  FIXED, fixedFields, fixedShown, isFixed, AREAS, AREA_KEYS, FONTS, SECTIONS, TEMPLATES, findSection, listOf, mapSection, withList, blockTitle, instagramUser, newId, sectionTitle, type Block, type ImageRef, type ListKey, type Section, type SectionType, type TemplateKey, type ThemeDoc,
 } from '@/lib/theme/schema';
 import { pageContentAction } from '@/lib/theme/actions';
 import { useEditorData } from './context';
@@ -22,6 +22,8 @@ export const SECTION_ICON: Record<SectionType, LucideIcon> = {
   slideshow: GalleryHorizontal, services: BadgeCheck, 'product-carousel': ShoppingBag, 'collection-grid': LayoutGrid, 'image-with-text': Columns2,
   'rich-text': Type, 'image-banner': ImageIcon, video: SquarePlay, instagram: Camera, newsletter: Mail, testimonials: Star,
   faq: CircleQuestionMark, countdown: Timer, marquee: MoveRight, notice: Info, 'small-banner': RectangleHorizontal, benefits: ShieldCheck,
+  'p-photos': ImageIcon, 'p-title': Type, 'p-rating': Star, 'p-price': Tag, 'p-options': Shirt, 'p-buy': ShoppingBag, 'p-pay': CreditCard, 'p-ship': Truck, 'p-trust': ShieldCheck,
+  'p-kit': Gift, 'p-cep': MapPin, 'p-desc': FileText, 'p-share': Share2, 'p-reviews': Star, 'p-look': Shirt, 'p-related': LayoutGrid, 'p-complements': LayoutGrid, 'p-seen': History,
 };
 export const TEMPLATE_ICON: Record<TemplateKey, LucideIcon> = { product: Package, collection: LayoutGrid, cart: ShoppingCart, contact: MessageCircle, checkout: CreditCard, thanks: PartyPopper, tracking: Truck };
 
@@ -67,16 +69,16 @@ function Row({ icon: Icon, label, sub, onClick, hidden, onEye, active, onHover, 
     <div onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}
       className={cx('group flex items-center gap-1 rounded-2xl pr-1 transition', active ? 'bg-blue-50 ring-1 ring-blue-200' : 'hover:bg-gray-50')}>
       {handle}
-      <button onClick={onClick} className={cx('flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left', !handle && 'pl-2')}>
+      <button onClick={onClick} className={cx('flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-2 text-left', !handle && 'pl-2')}>
         <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl transition', hidden ? 'bg-gray-100 text-gray-300' : 'bg-[#dcaeb5]/25 text-[#5a1f2d]')}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
-          <span className={cx('block truncate text-[15px] font-semibold', hidden ? 'text-gray-400 line-through decoration-gray-300' : 'text-gray-900')}>{label}</span>
+          <span title={label} className={cx('block truncate text-[15px] font-semibold', hidden ? 'text-gray-400 line-through decoration-gray-300' : 'text-gray-900')}>{label}</span>
           {(sub || hidden) && <span className="block truncate text-[12px] text-gray-500">{hidden ? 'Escondida — as clientes não veem' : sub}</span>}
         </span>
       </button>
       {onEye && (
         <button onClick={onEye} title={hidden ? 'Mostrar na loja' : 'Esconder da loja'} aria-label={hidden ? 'Mostrar na loja' : 'Esconder da loja'}
-          className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl text-gray-400 transition hover:bg-white hover:text-gray-800 hover:shadow-sm', !hidden && 'sm:opacity-0 sm:group-hover:opacity-100')}>
+          className={cx('grid h-10 w-8 shrink-0 place-items-center rounded-xl text-gray-400 transition hover:bg-white hover:text-gray-800 hover:shadow-sm', !hidden && 'sm:opacity-0 sm:group-hover:opacity-100')}>
           {hidden ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
         </button>
       )}
@@ -92,7 +94,7 @@ function MoreMenu({ items }: { items: { label: string; icon: LucideIcon; onClick
   return (
     <>
       <button ref={ref} onClick={() => setOpen(o => !o)} aria-label="Mais opções" title="Mais opções"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-gray-400 hover:bg-white hover:text-gray-800 hover:shadow-sm"><Ellipsis className="h-5 w-5" /></button>
+        className="grid h-10 w-8 shrink-0 place-items-center rounded-xl text-gray-400 hover:bg-white hover:text-gray-800 hover:shadow-sm"><Ellipsis className="h-5 w-5" /></button>
       <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={220}>
         <div className="p-1.5">
           {items.map(i => (
@@ -144,8 +146,11 @@ export function RootPanel(c: PanelCtx) {
             return (
               <>
                 {above.map(k => <PartsList key={k} c={c} list={k} title={AREAS[k].name} help={AREAS[k].help} />)}
-                <GroupTitle>Esta página</GroupTitle>
-                <Row icon={TEMPLATE_ICON[t]} label={TEMPLATES[t].name} sub="Textos, botões e o que aparece" onClick={() => go({ k: 'template', t }, { scroll: true })} active={sel(t)} onHover={on => hover(on ? t : null)} />
+                {/* the product page is made of parts: each one has its own options */}
+                {t !== 'product' && <>
+                  <GroupTitle>Esta página</GroupTitle>
+                  <Row icon={TEMPLATE_ICON[t]} label={TEMPLATES[t].name} sub="Textos, botões e o que aparece" onClick={() => go({ k: 'template', t }, { scroll: true })} active={sel(t)} onHover={on => hover(on ? t : null)} />
+                </>}
                 {below.map(k => <PartsList key={k} c={c} list={k} title={AREAS[k].name} help={AREAS[k].help} />)}
               </>
             );
@@ -206,6 +211,33 @@ function rowLabel(s: Section): string {
   return sectionTitle(s);
 }
 
+/** The eye: fixed parts of the product page keep their on/off among the page options. */
+function toggleSection(d: ThemeDoc, s: Section): ThemeDoc {
+  if (!isFixed(s.type)) return mapSection(d, s.id, x => ({ ...x, visible: !x.visible }));
+  const k = FIXED[s.type].show;
+  return k ? { ...d, templates: { ...d.templates, product: { ...d.templates.product, [k]: !fixedShown(d, s.type) } } } : d;
+}
+
+const FIXED_HINT: Partial<Record<SectionType, string>> = {
+  'p-photos': 'As fotos são trocadas em Produtos, no painel. Aqui você só muda o lugar delas no celular.',
+  'p-title': 'O nome é trocado em Produtos, no painel.', 'p-price': 'O preço é trocado em Produtos, no painel.',
+  'p-rating': 'Aparece sozinha quando o produto tem avaliação aprovada.', 'p-kit': 'Cada promoção se arruma em Ofertas, no painel.',
+};
+function FixedPanel({ c, s }: { c: PanelCtx; s: Section }) {
+  if (!isFixed(s.type)) return null;
+  const fields = fixedFields(s.type);
+  const set = (key: string, v: unknown) => c.update(d => ({ ...d, templates: { ...d.templates, product: { ...d.templates.product, [key]: v } } }), `t.product.${key}`);
+  return (
+    <div className="pb-28">
+      <PanelHeader title={FIXED[s.type].name} sub="Vale para todos os produtos" icon={SECTION_ICON[s.type]} onBack={() => c.go({ k: 'root' })} />
+      <div className="space-y-6 p-4">
+        {FIXED_HINT[s.type] && <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-[13px] text-gray-600">{FIXED_HINT[s.type]}</p>}
+        {fields.length > 0 && <FieldList fields={fields} values={c.doc.templates.product} onChange={set} />}
+      </div>
+    </div>
+  );
+}
+
 function SectionRow({ s, i, c, list }: { s: Section; i: number; c: PanelCtx; list: ListKey }) {
   const controls = useDragControls();
   const def = SECTIONS[s.type];
@@ -217,25 +249,40 @@ function SectionRow({ s, i, c, list }: { s: Section; i: number; c: PanelCtx; lis
     [l[i], l[j]] = [l[j], l[i]];
     return withList(d, list, l);
   });
-  const toggle = () => c.update(d => mapSection(d, s.id, x => ({ ...x, visible: !x.visible })));
+  const fixed = isFixed(s.type) ? FIXED[s.type] : null;
+  const shown = isFixed(s.type) ? fixedShown(c.doc, s.type) : s.visible;
+  const toggle = () => c.update(d => toggleSection(d, s));
+  const last = i === listOf(c.doc, list).length - 1;
+  // parts that fit in both places of the product page
+  const other = fixed?.zones.find(z => z !== list);
+  const arrow = 'grid h-7 w-6 place-items-center rounded-lg text-gray-400 hover:bg-white hover:text-gray-900 hover:shadow-sm disabled:opacity-25';
   return (
     <Reorder.Item value={s} dragListener={false} dragControls={controls} className="list-none" layout="position"
       whileDrag={{ scale: 1.03, boxShadow: '0 16px 40px rgba(0,0,0,.16)', backgroundColor: '#fff', borderRadius: 16, zIndex: 5 }}>
-      <Row icon={SECTION_ICON[s.type]} label={label} sub={label === def.name || label !== sectionTitle(s) ? undefined : def.name} hidden={!s.visible}
+      <Row icon={SECTION_ICON[s.type]} label={label} sub={fixed ? fixed.description : label === def.name || label !== sectionTitle(s) ? undefined : def.name} hidden={!shown}
         active={c.hovered === s.id} onHover={on => c.hover(on ? s.id : null)}
         onClick={() => c.go({ k: 'section', id: s.id }, { scroll: true })}
-        onEye={toggle}
+        onEye={fixed && !fixed.show ? undefined : toggle}
         handle={
           <button onPointerDown={e => controls.start(e)} aria-label="Arrastar para mudar a ordem" title="Arraste para mudar a ordem"
             className="grid h-14 w-7 shrink-0 cursor-grab touch-none place-items-center text-gray-300 hover:text-gray-600 active:cursor-grabbing"><GripVertical className="h-5 w-5" /></button>
         }
-        menu={<MoreMenu items={[
+        menu={<>
+          <span className="flex shrink-0 flex-col">
+            <button type="button" className={arrow} onClick={() => move(-1)} disabled={i === 0} aria-label={`Subir ${label}`} title="Subir"><ChevronUp className="h-4 w-4" /></button>
+            <button type="button" className={arrow} onClick={() => move(1)} disabled={last} aria-label={`Descer ${label}`} title="Descer"><ChevronDown className="h-4 w-4" /></button>
+          </span>
+          {fixed ? other && <MoreMenu items={[{ label: other === 'product.side' ? 'Pôr do lado da foto' : 'Pôr embaixo, na largura toda', icon: other === 'product.side' ? ArrowUp : ArrowDown, onClick: () => c.update(d => {
+            const without = withList(d, list, listOf(d, list).filter(x => x.id !== s.id));
+            return withList(without, other, other === 'product.side' ? [...listOf(d, other), s] : [s, ...listOf(d, other)]);
+          }) }]} /> : <MoreMenu items={[
           { label: 'Subir', icon: ArrowUp, onClick: () => move(-1), disabled: i === 0 },
-          { label: 'Descer', icon: ArrowDown, onClick: () => move(1), disabled: i === listOf(c.doc, list).length - 1 },
+          { label: 'Descer', icon: ArrowDown, onClick: () => move(1), disabled: last },
           { label: 'Duplicar', icon: Copy, onClick: () => c.update(d => { const l = [...listOf(d, list)]; l.splice(i + 1, 0, { ...structuredClone(s), id: newId(), blocks: s.blocks.map(b => ({ ...structuredClone(b), id: newId() })) }); return withList(d, list, l); }) },
           { label: s.visible ? 'Esconder' : 'Mostrar', icon: s.visible ? EyeOff : Eye, onClick: toggle },
           { label: 'Apagar', icon: Trash2, danger: true, onClick: () => c.update(d => mapSection(d, s.id, () => null)) },
         ]} />}
+        </>}
       />
     </Reorder.Item>
   );
@@ -246,6 +293,7 @@ function SectionRow({ s, i, c, list }: { s: Section; i: number; c: PanelCtx; lis
 export function SectionPanel({ c, id }: { c: PanelCtx; id: string }) {
   const s = findSection(c.doc, id)?.section;
   if (!s) return <Gone c={c} />;
+  if (isFixed(s.type)) return <FixedPanel c={c} s={s} />;
   const def = SECTIONS[s.type];
   const set = (key: string, v: unknown) => c.update(d => mapSection(d, id, x => ({ ...x, settings: { ...x.settings, [key]: v } })), `${id}.${key}`);
   const setBlocks = (blocks: Block[]) => c.update(d => mapSection(d, id, x => ({ ...x, blocks })), `${id}.blocks`);

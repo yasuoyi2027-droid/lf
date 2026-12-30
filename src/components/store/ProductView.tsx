@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { discountPercent } from '@/lib/money';
 import type { Img, ProductDetail, Variant } from '@/lib/catalog';
 import { Stars, Truck } from './icons';
-import { VariantPicker } from './VariantPicker';
+import { VariantPicker, type PageBlock } from './VariantPicker';
 import { beacon } from './beacon';
 import { FavoriteButton } from './Favorites';
 import type { ProductVideo } from '@/lib/video';
@@ -15,32 +15,38 @@ type Props = {
   p: Pick<ProductDetail, 'id' | 'handle' | 'title' | 'images' | 'options' | 'variants' | 'sizeTable' | 'video'>;
   crumbs: React.ReactNode;
   rating: { avg: number; count: number } | null;
-  /** from the theme (Página do produto) */
+  /** from the theme (Personalizar loja → Página do produto) */
   showShipping?: boolean;
-  /** payment, delivery and guarantees, under the buy button (server) */
-  extras?: React.ReactNode;
+  /** order of the parts beside the photo */
+  layout: PageBlock[];
+  /** parts made on the server, by id */
+  nodes: Record<string, React.ReactNode>;
   kits?: KitView[];
 };
 
-export function ProductView({ p, crumbs, rating, showShipping = true, extras, kits }: Props) {
+export function ProductView({ p, crumbs, rating, showShipping = true, layout, nodes, kits }: Props) {
   const [variant, setVariant] = useState<Variant | null>(null);
   const [goTo, setGoTo] = useState<{ i: number; n: number }>({ i: -1, n: 0 });
   const onVariant = useCallback((v: Variant | null) => setVariant(v), []);
   const onImage = useCallback((i: number) => setGoTo(g => ({ i, n: g.n + 1 })), []);
   useEffect(() => { beacon('product_view', { productId: p.id, valueCents: p.variants[0]?.priceCents, name: p.title }); }, [p.id]);
   const off = variant ? discountPercent(variant.priceCents, variant.compareAtCents) : 0;
+  // phone only: with something above the photos the column opens up and every part follows its number (store.css)
+  const photosAt = layout.findIndex(b => b.type === 'p-photos');
   return (
-    <div className="pdp">
+    <div className={photosAt > 0 ? 'pdp pdp-mix' : 'pdp'} style={{ '--photos': photosAt } as React.CSSProperties}>
       <Gallery images={p.images} video={p.video} off={off} goTo={goTo} title={p.title} />
       <div className="pi">
         {crumbs}
-        <div className="pi-top"><h1>{p.title}</h1><FavoriteButton id={p.id} title={p.title} variant="page" /></div>
-        {rating && rating.count > 0 && (
-          <a className="rating-link" href="#avaliacoes"><Stars value={rating.avg} size={14} /> {rating.avg.toLocaleString('pt-BR')} ({rating.count} {rating.count === 1 ? 'avaliação' : 'avaliações'})</a>
-        )}
-        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} stickyBar extras={extras} kits={kits} />
-        {/* quotes use a variant in stock: a sold-out one would return no options ("no shipping to this CEP") */}
-        {showShipping && <ShippingCalc variantId={(variant?.available ? variant : p.variants.find(x => x.available) ?? variant ?? p.variants[0]).id} />}
+        <VariantPicker p={p} onVariant={onVariant} onImage={onImage} stickyBar kits={kits} layout={layout} nodes={{
+          ...nodes,
+          'p-title': <div className="pi-top"><h1>{p.title}</h1><FavoriteButton id={p.id} title={p.title} variant="page" /></div>,
+          'p-rating': rating && rating.count > 0 && (
+            <a className="rating-link" href="#avaliacoes"><Stars value={rating.avg} size={14} /> {rating.avg.toLocaleString('pt-BR')} ({rating.count} {rating.count === 1 ? 'avaliação' : 'avaliações'})</a>
+          ),
+          // quotes use a variant in stock: a sold-out one would return no options ("no shipping to this CEP")
+          'p-cep': showShipping && <ShippingCalc variantId={(variant?.available ? variant : p.variants.find(x => x.available) ?? variant ?? p.variants[0]).id} />,
+        }} />
       </div>
     </div>
   );
@@ -84,7 +90,7 @@ function Gallery({ images, video, off, goTo, title }: { images: Img[]; video: Pr
         ))}
         {video && <button className={'v' + (active === images.length ? ' on' : '')} onClick={() => scrollTo(images.length)} role="tab" aria-selected={active === images.length} aria-label="Vídeo"><Image src={images[0].url} alt="" width={96} height={128} sizes="96px" /><PlayIc /></button>}
       </div>
-      <div>
+      <div className="gal-col" data-section-id="p-photos" data-section-label="Fotos">
         <div className="gal">
           <AnimatePresence>{off > 0 && <motion.div className="lbl-off" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}>{off}%<br />OFF</motion.div>}</AnimatePresence>
           <div className="gal-track" ref={track} onScroll={onScroll}>

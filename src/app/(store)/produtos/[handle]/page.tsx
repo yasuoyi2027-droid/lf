@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { Fragment, Suspense } from 'react';
 import { seoTitle, getComplements, getLook, getProductByHandle, getRelated, productTrail, type ProductDetail } from '@/lib/catalog';
 import { ProductSkeleton } from '@/components/store/Skeletons';
 import { getProductReviews } from '@/lib/reviews';
@@ -14,11 +14,12 @@ import { RecentlyViewed } from '@/components/store/Favorites';
 import { Reviews } from '@/components/store/Reviews';
 import { tidyTitle } from '@/lib/colors';
 import { parseDescription, summary } from '@/lib/description';
-import { BuyExtras } from '@/components/store/BuyExtras';
+import { payBlock, shipBlock, trustBlock } from '@/components/store/BuyExtras';
 import { ProductDetails } from '@/components/store/ProductDetails';
 import { sanitizeHtml, stripHtml } from '@/components/store/sanitize';
 import { HomeSections } from '@/components/store/sections/HomeSections';
 import { getStoreTheme } from '@/lib/theme/store';
+import { isFixed, sectionTitle, type FixedType } from '@/lib/theme/schema';
 
 type Params = { params: Promise<{ handle: string }> };
 
@@ -71,37 +72,45 @@ async function ProductBody({ p }: { p: ProductDetail }) {
     }));
   }
   const crumbs = [{ title: 'Início', href: '/' }, ...trail.map(x => ({ ...x, title: tidyTitle(x.title) })), { title: p.title }];
-  const body = (
+  const side = doc.areas['product.side'], below = doc.areas['product.bottom']; // order chosen in Personalizar loja
+  const url = `${site}/produtos/${p.handle}/`;
+  // parts that do not depend on the size/color chosen; the others are drawn by ProductView
+  const fixed: Partial<Record<FixedType, React.ReactNode>> = {
+    'p-pay': payBlock({ t }), 'p-ship': await shipBlock({ t, shipping: s.shipping }), 'p-trust': trustBlock({ t }),
+    'p-desc': (
+      <div className="desc-card" id="descricao">
+        <h2>{String(t.descriptionTitle || 'Descrição')}</h2>
+        {details && t.tidyDescription !== false ? <ProductDetails d={details} title={p.title} />
+          : <div className="desc" dangerouslySetInnerHTML={{ __html: sanitizeHtml(p.descriptionHtml) }} />}
+      </div>
+    ),
+    'p-share': t.showShare !== false && <Share url={url} title={p.title} image={p.images[0]?.url ? abs(p.images[0].url) : ''} />,
+    'p-reviews': t.showReviews !== false && <Reviews productId={p.id} summary={reviews} />,
+    'p-look': t.showLook !== false && look.length > 0 && <ShopTheLook title={String(t.lookTitle || 'Compre o look')} products={[p, ...look].map(x => ({ id: x.id, handle: x.handle, title: x.title, images: x.images, options: x.options, variants: x.variants }))} />,
+    'p-related': t.showRelated !== false && <ProductCarousel title={String(t.relatedTitle || 'Produtos relacionados')} products={related} dark />,
+    'p-complements': t.showComplements !== false && <ProductCarousel title={String(t.complementsTitle || 'Para comprar com esse produto')} products={complements} dark />,
+    'p-seen': t.showSeen !== false && <RecentlyViewed key={p.id} productId={p.id} />,
+  };
+  const NARROW: string[] = ['p-pay', 'p-ship', 'p-trust', 'p-desc', 'p-share']; // no page width of their own
+  const nodes = Object.fromEntries(side.map(x => [x.id, isFixed(x.type) ? fixed[x.type] : x.visible ? <HomeSections sections={[x]} preview={preview} compact /> : null]));
+  return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <HomeSections sections={doc.areas['product.top']} preview={preview} />
       <ProductView
         p={{ id: p.id, handle: p.handle, title: p.title, images: p.images, options: p.options, variants: p.variants, sizeTable: p.sizeTable, video: p.video }}
         crumbs={<Crumbs items={crumbs} />}
         rating={reviews.count ? { avg: reviews.avg, count: reviews.count } : null}
-        showShipping={t.showShipping !== false} extras={<BuyExtras t={t} shipping={s.shipping} />} kits={kits}
+        showShipping={t.showShipping !== false} kits={kits} nodes={nodes} layout={side.map(x => ({ id: x.id, type: x.type, label: sectionTitle(x) }))}
       />
-      <div className="desc-wrap" id="descricao">
-        <div className="desc-card">
-          <h2>{String(t.descriptionTitle || 'Descrição')}</h2>
-          {details && t.tidyDescription !== false ? <ProductDetails d={details} title={p.title} />
-            : <div className="desc" dangerouslySetInnerHTML={{ __html: sanitizeHtml(p.descriptionHtml) }} />}
-        </div>
-        {t.showShare !== false && <Share url={`${site}/produtos/${p.handle}/`} title={p.title} image={p.images[0]?.url ? abs(p.images[0].url) : ''} />}
-      </div>
-      {t.showReviews !== false && <Reviews productId={p.id} summary={reviews} />}
-      {t.showLook !== false && look.length > 0 && <ShopTheLook title={String(t.lookTitle || 'Compre o look')} products={[p, ...look].map(x => ({ id: x.id, handle: x.handle, title: x.title, images: x.images, options: x.options, variants: x.variants }))} />}
-      {t.showRelated !== false && <ProductCarousel title={String(t.relatedTitle || 'Produtos relacionados')} products={related} dark />}
-      {t.showComplements !== false && <ProductCarousel title={String(t.complementsTitle || 'Para comprar com esse produto')} products={complements} dark />}
-      {t.showSeen !== false && <RecentlyViewed key={p.id} productId={p.id} />}
+      {below.map(x => {
+        if (!isFixed(x.type)) return <HomeSections key={x.id} sections={[x]} preview={preview} />;
+        const el = fixed[x.type];
+        if (!el) return null;
+        const part = NARROW.includes(x.type) ? <div className="desc-wrap">{el}</div> : el;
+        return preview ? <div key={x.id} data-section-id={x.id} data-section-label={sectionTitle(x)}>{part}</div> : <Fragment key={x.id}>{part}</Fragment>;
+      })}
       <div style={{ height: 40 }} />
-    </>
-  );
-  // in the theme editor the whole page is one clickable area ("Página do produto")
-  return (
-    <>
-      <HomeSections sections={doc.areas['product.top']} preview={preview} />
-      {preview ? <div data-section-id="product" data-section-label="Página do produto">{body}</div> : body}
-      <HomeSections sections={doc.areas['product.bottom']} preview={preview} />
     </>
   );
 }

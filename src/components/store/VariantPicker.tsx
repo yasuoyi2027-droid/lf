@@ -2,7 +2,7 @@
 import { useThemeTexts } from './ThemeTexts';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { cart, useCart } from '@/lib/cart/store';
 import { brl, discountPercent } from '@/lib/money';
@@ -32,8 +32,12 @@ type Props = {
   stickyBar?: boolean;
   /** "leve 3 por…" boxes: product page only */
   kits?: KitView[];
-  extras?: React.ReactNode;
+  /** product page: order of the parts and the ones that do not depend on the choice (src/lib/theme/schema.ts, FIXED) */
+  layout?: PageBlock[];
+  nodes?: Record<string, React.ReactNode>;
 };
+export type PageBlock = { id: string; type: string; label: string };
+const QUICK: PageBlock[] = ['p-price', 'p-options', 'p-buy'].map(id => ({ id, type: id, label: '' }));
 
 const findVariant = (vs: Variant[], sel: string[]) => vs.find(v => v.optionValues.every((o, k) => o === sel[k])) ?? null;
 
@@ -52,7 +56,7 @@ function photosOf(p: PickerProduct, k: number): string[] | null {
 /** Photos per row (5 to 7) that leave the fewest holes in the last row: 14 prints = 2 full rows of 7. */
 const photoCols = (n: number) => [5, 6, 7].reduce((best, c) => ((c - (n % c)) % c < (best - (n % best)) % best ? c : best));
 
-export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false, kits = [], extras }: Props) {
+export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, stickyBar = false, kits = [], layout, nodes = {} }: Props) {
   const { buyLabel, product: tp } = useThemeTexts();
   const { inst, pixDiscountPercent } = useStore();
   const own = useMemo(() => (kits.length ? p.variants.filter(x => x.available).map(x => ({ id: x.id, label: variantLabel(x.optionValues), priceCents: x.priceCents, compareAtCents: x.compareAtCents, maxStock: x.maxStock, imageUrl: (p.images[(x.imagePosition || 1) - 1] ?? p.images[0])?.url ?? null })) : []), [kits.length, p.variants, p.images]);
@@ -115,8 +119,8 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
     }, 280);
   };
 
-  return (
-    <div>
+  const parts: Record<string, React.ReactNode> = {
+    'p-price': <>
       <div className="prices">
         {v ? (
           <>
@@ -128,7 +132,8 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
       </div>
       {i && <div className="inst"><CardIc /><span>{i.n} x de {brl(i.eachCents)} sem juros</span></div>}
       {v && pixDiscountPercent > 0 && <div className="pix">ou {brl(Math.round(v.priceCents * (100 - pixDiscountPercent) / 100))} no Pix ({pixDiscountPercent}% de desconto)</div>}
-
+    </>,
+    'p-options': <>
       {p.options.map((o, k) => (
         <div className="opt" key={o.name + k}>
           <span className="lb">{optionLabel(o.name)}: <b>{optionValueLabel(o.name, sel[k])}</b></span>
@@ -156,7 +161,8 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
         return <SizeHelp extra={detailsHref ? <DetailsLink href={detailsHref} /> : null} title={tp.sizeGuideLabel || 'Guia de medidas'} html={tp.sizeGuide} table={p.sizeTable ?? null} current={k >= 0 ? sel[k] : undefined} onPick={val => { if (k >= 0) choose(k, val); }}
           options={k >= 0 ? p.options[k].values.map(value => ({ value, available: p.variants.some(x => x.optionValues[k] === value && x.available) })) : []} />;
       })()}
-
+    </>,
+    'p-buy': <>
       <div className="buyrow" ref={buyRow} hidden={!v || !v.available}>
         <div className="qty">
           <button type="button" aria-label="Diminuir quantidade" disabled={q <= 1} onClick={() => setQty(Math.max(1, q - 1))}><Minus /></button>
@@ -187,10 +193,22 @@ export function VariantPicker({ p, onImage, onVariant, onAdded, detailsHref, sti
           </motion.div>
         )}
       </AnimatePresence>
-      {extras}
+    </>,
+    'p-kit': kits.length ? <>
       {kits.map(k => {
         const now = own.find(x => x.id === v?.id);
         return now && <KitBox key={k.id} kit={k} product={{ id: p.id, handle: p.handle, title: p.title }} current={now} own={own} onAdded={(x, cents) => { beacon('add_to_cart', { productId: x.id, valueCents: cents }); pixelAddToCart(cents, x.id, x.title); }} />;
+      })}
+    </> : null,
+  };
+
+  return (
+    <div className="pblks">
+      {(layout ?? QUICK).map((b, n) => {
+        const el = parts[b.type] ?? nodes[b.id];
+        if (!el) return null;
+        if (!layout) return <Fragment key={b.id}>{el}</Fragment>;
+        return <div key={b.id} className="pblk" data-b={b.type} data-section-id={b.id} data-section-label={b.label} style={{ '--o': n } as React.CSSProperties}>{el}</div>;
       })}
       {stickyBar && (
         <AnimatePresence>

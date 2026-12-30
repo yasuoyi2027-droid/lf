@@ -42,7 +42,7 @@ export type ThemeGlobal = {
 export type TemplateKey = 'product' | 'collection' | 'cart' | 'contact' | 'checkout' | 'thanks' | 'tracking';
 /** Places where parts can be added besides the home page. */
 export type AreaKey =
-  | 'product.top' | 'product.bottom' | 'collection.top' | 'collection.bottom' | 'cart.top' | 'cart.bottom'
+  | 'product.top' | 'product.side' | 'product.bottom' | 'collection.top' | 'collection.bottom' | 'cart.top' | 'cart.bottom'
   | 'checkout.top' | 'checkout.bottom' | 'thanks.bottom' | 'tracking.bottom' | 'contact.bottom';
 /** Edits to institutional pages (Trocas, Perguntas frequentes…) waiting to be published, keyed by page id. */
 export type PageEdit = { title: string; bodyHtml: string };
@@ -75,7 +75,14 @@ export const SECTION_TYPES = [
   'slideshow', 'services', 'product-carousel', 'collection-grid', 'image-with-text', 'rich-text', 'image-banner', 'video', 'instagram', 'newsletter', 'testimonials',
   'faq', 'countdown', 'marquee', 'notice', 'small-banner', 'benefits',
 ] as const;
-export type SectionType = (typeof SECTION_TYPES)[number];
+/** Parts every product page has (name, price, reviews…): the owner changes their order and hides them, never adds or deletes. */
+export const FIXED_TYPES = [
+  'p-photos', 'p-title', 'p-rating', 'p-price', 'p-options', 'p-buy', 'p-pay', 'p-ship', 'p-trust', 'p-kit', 'p-cep',
+  'p-desc', 'p-share', 'p-reviews', 'p-look', 'p-related', 'p-complements', 'p-seen',
+] as const;
+export type FixedType = (typeof FIXED_TYPES)[number];
+export const isFixed = (t: string): t is FixedType => (FIXED_TYPES as readonly string[]).includes(t);
+export type SectionType = (typeof SECTION_TYPES)[number] | FixedType;
 
 export type SectionDef = {
   type: SectionType;
@@ -117,7 +124,46 @@ const smallTone: Field = {
   options: [{ value: 'light', label: 'Claro' }, { value: 'brand', label: 'Cor da loja' }, { value: 'success', label: 'Verde' }, { value: 'warning', label: 'Amarelo' }],
 };
 
+type FixedDef = { name: string; description: string; /** first one = where it starts */ zones: ('product.side' | 'product.bottom')[]; /** on/off key in templates.product; none = always there */ show?: string; /** its options in TEMPLATES.product */ keys: string[] };
+const SIDE: FixedDef['zones'] = ['product.side'], BELOW: FixedDef['zones'] = ['product.bottom'];
+export const FIXED: Record<FixedType, FixedDef> = {
+  'p-photos': { name: 'Fotos', description: 'Muda de lugar no celular. No computador ficam sempre na esquerda.', zones: SIDE, keys: [] },
+  'p-title': { name: 'Nome do produto', description: 'E o coração de favoritos', zones: SIDE, keys: [] },
+  'p-rating': { name: 'Nota das avaliações', description: 'As estrelas pequenas. Só com avaliação aprovada.', zones: SIDE, keys: [] },
+  'p-price': { name: 'Preço e parcelas', description: 'O preço vem do cadastro do produto', zones: SIDE, keys: [] },
+  'p-options': { name: 'Cor, modelo e tamanho', description: 'E o guia de medidas', zones: SIDE, keys: ['showSizeGuide', 'sizeGuideLabel', 'sizeGuide'] },
+  'p-buy': { name: 'Botão de comprar', description: 'Quantidade, botão e recado', zones: SIDE, keys: ['buyLabel', 'buyColor', 'note'] },
+  'p-pay': { name: 'Formas de pagamento', description: 'As bandeiras', zones: ['product.side', 'product.bottom'], show: 'showPay', keys: ['showPay', 'payTitle', 'payIcons'] },
+  'p-ship': { name: 'Frete com a cidade', description: 'Prazo e cidade da cliente', zones: ['product.side', 'product.bottom'], show: 'showShipBox', keys: ['showShipBox', 'shipIcon', 'shipTitle', 'shipDays', 'shipByRegion', ...REGIONS.map(r => `shipDays${r.key}`)] },
+  'p-trust': { name: 'Garantias com ícones', description: 'Até quatro frases curtas', zones: ['product.side', 'product.bottom'], show: 'showTrust', keys: ['showTrust', ...[1, 2, 3, 4].flatMap(n => [`trust${n}`, `trustIcon${n}`])] },
+  'p-kit': { name: 'Monte o seu kit', description: 'Só aparece em produto com promoção', zones: SIDE, show: 'showPromos', keys: ['showPromos'] },
+  'p-cep': { name: 'Calcular frete pelo CEP', description: 'Campo para digitar o CEP', zones: SIDE, show: 'showShipping', keys: ['showShipping'] },
+  'p-desc': { name: 'Descrição', description: 'Tecido, detalhes e medidas', zones: ['product.bottom', 'product.side'], keys: ['descriptionTitle', 'tidyDescription'] },
+  'p-share': { name: 'Botões de compartilhar', description: 'Facebook, WhatsApp e Pinterest', zones: BELOW, show: 'showShare', keys: ['showShare'] },
+  'p-reviews': { name: 'Avaliações das clientes', description: 'As aprovadas em Avaliações', zones: BELOW, show: 'showReviews', keys: ['showReviews'] },
+  'p-look': { name: 'Compre o look', description: 'Só aparece em produto com look', zones: BELOW, show: 'showLook', keys: ['showLook', 'lookTitle'] },
+  'p-related': { name: 'Produtos parecidos', description: 'Escolhidos pela loja', zones: BELOW, show: 'showRelated', keys: ['showRelated', 'relatedTitle'] },
+  'p-complements': { name: 'Sugestões para combinar', description: 'Escolhidas pela loja', zones: BELOW, show: 'showComplements', keys: ['showComplements', 'complementsTitle'] },
+  'p-seen': { name: 'Vistos por último', description: 'O que a cliente já olhou', zones: BELOW, show: 'showSeen', keys: ['showSeen'] },
+};
+export const fixedFields = (t: FixedType): Field[] => TEMPLATES.product.fields.filter(f => FIXED[t].keys.includes(f.key));
+export const fixedShown = (d: ThemeDoc, t: FixedType) => { const k = FIXED[t].show; return !k || d.templates.product[k] === true; };
+/** Every fixed part is on the page exactly once: a missing one goes back after the part it usually follows. */
+function withFixed(areas: Record<AreaKey, Section[]>) {
+  const last: Partial<Record<AreaKey, string>> = {};
+  for (const t of FIXED_TYPES) {
+    const zone = FIXED[t].zones[0];
+    if (!areas['product.side'].some(s => s.type === t) && !areas['product.bottom'].some(s => s.type === t)) {
+      const at = areas[zone].findIndex(s => s.type === last[zone]) + 1;
+      areas[zone].splice(at, 0, { id: t, type: t, visible: true, settings: {}, blocks: [] });
+    }
+    last[zone] = t;
+  }
+  return areas;
+}
+
 export const SECTIONS: Record<SectionType, SectionDef> = {
+  ...(Object.fromEntries(FIXED_TYPES.map(t => [t, { type: t, name: FIXED[t].name, description: FIXED[t].description, fields: [], preset: () => ({ settings: {}, blocks: [] }) }])) as unknown as Record<FixedType, SectionDef>),
   slideshow: {
     type: 'slideshow', name: 'Carrossel de banners', description: 'Banners grandes que passam sozinhos no topo da página. Ideal para campanhas e lançamentos.',
     fields: [
@@ -344,7 +390,8 @@ export const HOME_TYPES = BIG;
 export type AreaDef = { template: TemplateKey; name: string; help: string; types: SectionType[] };
 export const AREAS: Record<AreaKey, AreaDef> = {
   'product.top': { template: 'product', name: 'Em cima do produto', help: 'Aparece em todos os produtos.', types: BIG },
-  'product.bottom': { template: 'product', name: 'Embaixo do produto', help: 'Aparece em todos os produtos, depois da descrição.', types: BIG },
+  'product.side': { template: 'product', name: 'Do lado da foto', help: 'No celular vem junto com as fotos. Use as setas ou arraste pelos pontinhos.', types: SMALL },
+  'product.bottom': { template: 'product', name: 'Embaixo, na largura toda', help: 'Use as setas ou arraste pelos pontinhos.', types: BIG },
   'collection.top': { template: 'collection', name: 'Em cima da lista', help: 'Aparece em todas as categorias.', types: BIG },
   'collection.bottom': { template: 'collection', name: 'Embaixo da lista', help: 'Aparece em todas as categorias.', types: BIG },
   'cart.top': { template: 'cart', name: 'Em cima das peças', help: '', types: SMALL },
@@ -677,11 +724,16 @@ function normSettings(fields: Field[], raw: unknown, sanitize: (html: string) =>
 const cleanId = (v: unknown) => (typeof v === 'string' && /^[a-z0-9_-]{1,40}$/i.test(v) ? v : newId());
 
 function normSections(raw: unknown, allowed: SectionType[], sanitize: (html: string) => string, seen: Set<string>): Section[] {
-  const list: Section[] = (Array.isArray(raw) ? raw : []).slice(0, 40).flatMap((s: unknown) => {
+  const list: Section[] = (Array.isArray(raw) ? raw : []).slice(0, 60).flatMap((s: unknown): Section[] => {
     if (!s || typeof s !== 'object') return [];
     const o = s as Record<string, unknown>;
     const def = SECTIONS[o.type as SectionType];
     if (!def || !allowed.includes(def.type)) return [];
+    if (isFixed(def.type)) { // one of each; on/off lives in templates.product
+      if (seen.has(def.type)) return [];
+      seen.add(def.type);
+      return [{ id: def.type, type: def.type, visible: true, settings: {}, blocks: [] }];
+    }
     const preset = def.preset();
     const blocks = def.block && Array.isArray(o.blocks)
       ? o.blocks.slice(0, def.block.max).map((b: unknown) => {
@@ -692,6 +744,7 @@ function normSections(raw: unknown, allowed: SectionType[], sanitize: (html: str
     return [{ id: cleanId(o.id), type: def.type, visible: o.visible !== false, settings: normSettings(def.fields, o.settings, sanitize, preset.settings), blocks }];
   });
   for (const s of list) {
+    if (isFixed(s.type)) continue;
     if (seen.has(s.id)) s.id = newId();
     seen.add(s.id);
     const bs = new Set<string>();
@@ -754,7 +807,7 @@ export function normalizeDoc(raw: unknown, sanitize: (html: string) => string = 
   const seen = new Set<string>(); // ids must be unique (duplicates break the tree and the preview bridge)
   const home = normSections(r.home, HOME_TYPES, sanitize, seen);
   const rawAreas = (r.areas && typeof r.areas === 'object' ? r.areas : {}) as Record<string, unknown>;
-  const areas = Object.fromEntries(AREA_KEYS.map(k => [k, normSections(rawAreas[k], AREAS[k].types, sanitize, seen)])) as Record<AreaKey, Section[]>;
+  const areas = withFixed(Object.fromEntries(AREA_KEYS.map(k => [k, normSections(rawAreas[k], [...AREAS[k].types, ...FIXED_TYPES.filter(t => (FIXED[t].zones as string[]).includes(k))], sanitize, seen)])) as Record<AreaKey, Section[]>);
   const t = (r.templates && typeof r.templates === 'object' ? r.templates : {}) as Record<string, unknown>;
   const templates = Object.fromEntries((Object.keys(TEMPLATES) as TemplateKey[]).map(k => {
     const def = TEMPLATES[k];

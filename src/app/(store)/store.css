@@ -338,6 +338,22 @@
 .lf .ship .opts div + div { border-top: 1px solid var(--line); }
 .lf .ship .opts small { color: #666; font-size: 11px; }
 .lf .ship .opts b { color: var(--primary-dark); }
+/* parts beside the photo: the owner chooses the order, so each one brings its own space */
+.lf .pblk:is([data-b="p-pay"], [data-b="p-ship"], [data-b="p-trust"], [data-b="p-desc"]), .lf .pblk:not([data-b^="p-"]) { margin-top: 20px; }
+.lf .pblk:is([data-b="p-pay"], [data-b="p-ship"], [data-b="p-trust"]) + .pblk:is([data-b="p-pay"], [data-b="p-ship"], [data-b="p-trust"]) { margin-top: 10px; }
+.lf .pblk:not([data-b="p-title"], [data-b="p-rating"]) + .pblk:is([data-b="p-title"], [data-b="p-price"]) { margin-top: 24px; }
+.lf .pblk:not([data-b="p-title"]) + .pblk[data-b="p-rating"] { margin-top: 26px; }
+.lf .pblk:empty { display: none; }
+.lf .pi .desc-card { padding: 18px 16px; }
+.lf .pi .pd-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (max-width: 991px) {
+  .lf .pdp.pdp-mix { display: flex; flex-direction: column; align-items: stretch; padding-top: 16px; }
+  .lf .pdp-mix .pi, .lf .pdp-mix .pblks { display: contents; }
+  .lf .pdp-mix .pi > .crumbs { order: -1; margin: 0 15px 14px; }
+  .lf .pdp-mix .pblk { order: var(--o); padding: 0 15px; min-width: 0; }
+  .lf .pdp-mix .gal-col { order: var(--photos); min-width: 0; }
+  .lf .pdp-mix .gal-count { margin-bottom: 16px; }
+}
 .lf .desc-wrap { max-width: 1140px; margin: 0 auto; padding: 24px 15px 0; width: 100%; }
 .lf .desc-card { background: #fff; border-radius: 18px; padding: 26px 30px; }
 .lf .desc-card > h2 { font-size: 18px; font-weight: 700; margin: 0 0 14px; }
@@ -351,7 +367,7 @@
 .lf .desc img { max-width: 100%; height: auto; display: inline-block; }
 .lf .desc table { border-collapse: collapse; max-width: 100%; width: auto !important; }
 .lf .desc td, .lf .desc th { border: 1px solid #888; padding: 4px; width: auto !important; }
-.lf .share { display: flex; gap: 8px; margin: 34px 0 0; }
+.lf .share { display: flex; gap: 8px; margin: 10px 0 0; }
 .lf .share a { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--action); color: var(--action); display: grid; place-items: center; transition: background .2s; }
 .lf .share a:hover { background: rgba(122,46,63,.12); }
 

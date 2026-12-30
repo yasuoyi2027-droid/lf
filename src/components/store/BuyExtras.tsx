@@ -4,48 +4,54 @@ import type { StoreSettings } from '@/lib/settings';
 import { PAY_ICONS, REGIONS, type Settings } from '@/lib/theme/schema';
 import { visitorPlace } from '@/lib/visitor-place';
 
-// Under the buy button of the product page: payment pictures, delivery with the visitor's city and the guarantees.
+// Product page: payment pictures, delivery with the visitor's city and the guarantees.
 // Everything is edited in Personalizar loja → Página do produto.
 const ICONS: Record<string, typeof Truck> = { 'shipping-circle': Truck, 'credit-card-circle': CreditCard, 'whatsapp-circle': MessageCircle, 'returns-circle': RotateCcw, 'security-circle': ShieldCheck };
 const box = 'rounded-2xl border border-black/[.09] bg-white';
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export async function BuyExtras({ t, shipping }: { t: Settings; shipping: StoreSettings['shipping'] }) {
+type P = { t: Settings };
+/** Parts of the product page that can go beside the photo or below it; null = nothing to show. */
+export function payBlock({ t }: P) {
   const pay = t.showPay !== false ? PAY_ICONS.filter(p => Array.isArray(t.payIcons) && (t.payIcons as string[]).includes(p.value)) : [];
-  const trust = t.showTrust === true ? [1, 2, 3, 4].map(n => ({ label: text(t[`trust${n}`]), I: ICONS[text(t[`trustIcon${n}`])] ?? ShieldCheck })).filter(x => x.label) : [];
-  const ship = t.showShipBox !== false ? await shipLine(t, shipping) : null;
-  if (!pay.length && !trust.length && !ship) return null;
+  if (!pay.length) return null;
   return (
-    <div className="mt-5 grid gap-2.5">
-      {pay.length > 0 && (
-        <section aria-label={text(t.payTitle) || 'Formas de pagamento'} className={box + ' p-2.5'}>
-          {text(t.payTitle) && <p className="m-0 mb-2.5 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12px] font-bold uppercase tracking-wide" style={{ background: 'color-mix(in srgb, var(--color-pink) 24%, #fff)', color: 'var(--action)' }}><CreditCard className="size-4" aria-hidden />{text(t.payTitle)}</p>}
-          <ul className="m-0 grid list-none justify-center gap-1.5 p-0" style={{ gridTemplateColumns: `repeat(${pay.length}, minmax(0, 54px))` }}>
-            {pay.map(p => (
-              <li key={p.value} title={p.label} className="relative grid aspect-[3/2] place-items-center overflow-hidden rounded-lg border border-black/[.1] bg-white">
-                {p.value === 'boleto' ? <Boleto /> : <Image src={`/payment/icone/${p.value}.png`} alt={p.label} fill sizes="54px" unoptimized className={p.value === 'amex' ? 'object-contain p-[2px]' : 'object-contain p-[5px]'} />}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {ship && (
-        <section aria-label="Entrega" className={box + ' flex items-center gap-3.5 px-4 py-3'}>
-          {t.shipIcon === 'truck' ? <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--color-pink) 32%, #fff)', color: 'var(--action)' }}><Truck className="size-5" aria-hidden /></span>
-            : <Image src="/shipping/correios.png" alt="Correios" width={160} height={119} sizes="44px" className="h-auto w-10 shrink-0" />}
-          <p className="m-0 min-w-0 text-[14px] leading-snug"><b>{ship.title}</b>{ship.days && <span className="text-black/65"> {ship.days}</span>}<br />para <b className="text-[#1f7a4a]">{ship.where}</b></p>
-        </section>
-      )}
-      {trust.length > 0 && (
-        <ul className={box + ' m-0 grid list-none gap-2 px-2 py-3.5'} style={{ gridTemplateColumns: `repeat(${trust.length}, minmax(0, 1fr))` }}>
-          {trust.map(({ label, I }, i) => (
-            <li key={i} className="flex flex-col items-center gap-2 px-1 text-center text-[12px] font-medium leading-tight">
-              <span className="grid size-10 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--color-pink) 32%, #fff)', color: 'var(--action)' }}><I className="size-5" aria-hidden /></span>{label}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <section aria-label={text(t.payTitle) || 'Formas de pagamento'} className={box + ' p-2.5'}>
+      {text(t.payTitle) && <p className="m-0 mb-2.5 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12px] font-bold uppercase tracking-wide" style={{ background: 'color-mix(in srgb, var(--color-pink) 24%, #fff)', color: 'var(--action)' }}><CreditCard className="size-4" aria-hidden />{text(t.payTitle)}</p>}
+      <ul className="m-0 grid list-none justify-center gap-1.5 p-0" style={{ gridTemplateColumns: `repeat(${pay.length}, minmax(0, 54px))` }}>
+        {pay.map(p => (
+          <li key={p.value} title={p.label} className="relative grid aspect-[3/2] place-items-center overflow-hidden rounded-lg border border-black/[.1] bg-white">
+            {p.value === 'boleto' ? <Boleto /> : <Image src={`/payment/icone/${p.value}.png`} alt={p.label} fill sizes="54px" unoptimized className={p.value === 'amex' ? 'object-contain p-[2px]' : 'object-contain p-[5px]'} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export async function shipBlock({ t, shipping }: P & { shipping: StoreSettings['shipping'] }) {
+  if (t.showShipBox === false) return null;
+  const ship = await shipLine(t, shipping);
+  return (
+    <section aria-label="Entrega" className={box + ' flex items-center gap-3.5 px-4 py-3'}>
+      {t.shipIcon === 'truck' ? <span className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--color-pink) 32%, #fff)', color: 'var(--action)' }}><Truck className="size-5" aria-hidden /></span>
+        : <Image src="/shipping/correios.png" alt="Correios" width={160} height={119} sizes="44px" className="h-auto w-10 shrink-0" />}
+      <p className="m-0 min-w-0 text-[14px] leading-snug"><b>{ship.title}</b>{ship.days && <span className="text-black/65"> {ship.days}</span>}<br />para <b className="text-[#1f7a4a]">{ship.where}</b></p>
+    </section>
+  );
+}
+
+export function trustBlock({ t }: P) {
+  const trust = t.showTrust === true ? [1, 2, 3, 4].map(n => ({ label: text(t[`trust${n}`]), I: ICONS[text(t[`trustIcon${n}`])] ?? ShieldCheck })).filter(x => x.label) : [];
+  if (!trust.length) return null;
+  return (
+    <ul className={box + ' m-0 grid list-none gap-2 px-2 py-3.5'} style={{ gridTemplateColumns: `repeat(${trust.length}, minmax(0, 1fr))` }}>
+      {trust.map(({ label, I }, i) => (
+        <li key={i} className="flex flex-col items-center gap-2 px-1 text-center text-[12px] font-medium leading-tight">
+          <span className="grid size-10 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--color-pink) 32%, #fff)', color: 'var(--action)' }}><I className="size-5" aria-hidden /></span>{label}
+        </li>
+      ))}
+    </ul>
   );
 }
 
